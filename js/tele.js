@@ -15,29 +15,58 @@
   const duenyo = (i) => { for (const [id, m] of moviles) if (m.conectado && m.atriles.includes(i)) return id; return null; };
   const sentados = () => [0, 1, 2].filter((i) => duenyo(i) !== null);
 
+  const presentador = () => [...moviles.values()].find((m) => m.conectado && m.presenta) || null;
+
   // ---------- Entrar y salir de la sala ----------
-  async function abrirSala() {
-    if (enlace) return;
-    let red = null;
-    try { const r = await fetch('/api/red'); if (r.ok) red = await r.json(); } catch { /* sin servidor de casa */ }
-    if (!red) { $('sinServidor').showModal(); return; }
-    // Si la partida se abre en el propio ordenador, los móviles necesitan su dirección en la wifi.
-    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-    const origen = local && red.ips.length ? `http://${red.ips[0]}:${location.port}` : location.origin;
+  let casa = null; // datos del servidor de casa, si lo hay
+  let abriendo = false;
+  function codigoNuevo() {
     const letras = 'ABCDEFGHJKLMNPRSTUVWXYZ';
-    let sala = sessionStorage.getItem('rds.sala');
-    if (!sala) { sala = Array.from({ length: 4 }, () => letras[Math.floor(Math.random() * letras.length)]).join(''); sessionStorage.setItem('rds.sala', sala); }
-    RDS.dibujarQR($('qr'), `${origen}/m?sala=${sala}`);
-    $('direccion').textContent = `${origen.replace('http://', '')}/m  código ${sala}`;
+    const azar = crypto.getRandomValues(new Uint32Array(4));
+    const sala = [...azar].map((n) => letras[n % letras.length]).join('');
+    sessionStorage.setItem('rds.sala', sala);
+    return sala;
+  }
+  async function abrirSala() {
+    if (enlace || abriendo) return;
+    if (location.protocol === 'file:') { $('sinServidor').showModal(); return; }
+    abriendo = true;
+    casa = await RDS.buscarCasa();
     document.documentElement.classList.add('tele');
     $('portada').hidden = true;
     $('sala').hidden = false;
-    enlace = new RDS.Enlace({ sala, quien: 'tele', alRecibir: recibir, alEstado: (bien) => { $('avisoSala').textContent = bien ? '' : 'Se ha perdido la conexión con el ordenador. Reintentando...'; } });
+    $('consejoSala').textContent = casa ? 'Tele y móviles, en la misma wifi. Los atriles libres los lleva la máquina.' : 'Mejor si todos estáis en la misma wifi. Los atriles libres los lleva la máquina.';
+    await conectar(sessionStorage.getItem('rds.sala') || codigoNuevo());
+    abriendo = false;
+    RDS.mantenerDespierto();
     app.alCambiar(cambio);
     pintarSala();
   }
+  async function conectar(sala) {
+    // Si la partida se abre en el propio ordenador, los móviles necesitan su dirección en la wifi.
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const origen = casa && local && casa.ips.length ? `http://${casa.ips[0]}:${location.port}` : location.origin;
+    RDS.dibujarQR($('qr'), `${origen}/m?sala=${sala}`);
+    $('direccion').textContent = `${origen.replace(/^https?:\/\//, '')}/m  código ${sala}`;
+    $('avisoSala').textContent = 'Preparando la sala...';
+    try {
+      enlace = await RDS.enlazar(casa, {
+        sala, quien: 'tele', alRecibir: recibir,
+        alEstado: (bien) => { if (!bien) $('avisoSala').textContent = casa ? 'Se ha perdido la conexión con el ordenador. Reintentando...' : 'Sin conexión a internet. Reintentando...'; else if (enlace) pintarSala(); else setTimeout(pintarSala); },
+        alFallar: (motivo) => {
+          if (motivo !== 'ocupada') { $('avisoSala').textContent = 'El navegador de esta tele no permite conectar los móviles. Abre el juego en un ordenador y pásalo a la tele por cable.'; return; }
+          enlace.cerrar();
+          moviles.clear();
+          conectar(codigoNuevo());
+        },
+      });
+    } catch {
+      $('avisoSala').textContent = 'No se ha podido conectar. Comprueba internet; se vuelve a intentar enseguida.';
+      setTimeout(() => { if (!$('sala').hidden && !enlace) conectar(sala); }, 4000);
+    }
+  }
   function cerrarSala() {
-    enlace.cerrar();
+    if (enlace) enlace.cerrar();
     enlace = null;
     moviles.clear();
     app.alCambiar(null);
@@ -79,11 +108,18 @@
       default: return undefined;
     }
   }
-  function sentar(id, m, { atriles, nombres: nuevos }) {
+  function sentar(id, m, { atriles, nombres: nuevos, presenta, nombrePresenta }) {
     const antes = m.atriles;
     m.atriles = [0, 1, 2].filter((i) => Array.isArray(atriles) && atriles.includes(i));
     moviles.forEach((otro, k) => { if (k !== id) otro.atriles = otro.atriles.filter((i) => !m.atriles.includes(i)); });
     m.atriles.forEach((i) => { const n = String((nuevos && nuevos[i]) || '').trim().slice(0, 14); if (n) nombres[i] = n; });
+    const antesPresentaba = !!presentador();
+    m.presenta = presenta === true;
+    m.nombre = String(nombrePresenta || '').trim().slice(0, 14);
+    // Solo presenta una persona: la última que lo pide.
+    if (m.presenta) moviles.forEach((otro, k) => { if (k !== id) otro.presenta = false; });
+    // Con presentador lo natural es resolver en voz alta; se puede cambiar en los ajustes.
+    if (!!presentador() !== antesPresentaba && !app.estado().enJuego) ajustes.modo = m.presenta ? 'voz' : 'escribir';
     if (app.estado().enJuego) {
       m.atriles.forEach((i) => app.relevo(i, { nombre: nombres[i], maquina: false }));
       // El atril que se queda sin nadie lo sigue la máquina.
@@ -99,13 +135,16 @@
   }
 
   // ---------- Quién puede pulsar qué ----------
-  // De viva voz juzga quien no está resolviendo; con un solo móvil, ese mismo.
+  // De viva voz juzga quien presenta. Si no hay, quien no esté resolviendo; con un solo móvil, ese mismo.
   function juzga(m, e) {
+    const p = presentador();
+    if (p) return m === p;
     if (!m.atriles.includes(e.turno)) return true;
     return ![...moviles.values()].some((x) => x.conectado && !x.atriles.includes(e.turno));
   }
   function permite(m, e, a) {
-    if (e.colectiva) return true;
+    // Quien presenta da paso a cada panel; si no hay nadie, puede cualquiera.
+    if (e.colectiva) return !presentador() || m.presenta;
     if (a.jugador !== null) return m.atriles.includes(a.jugador);
     if (e.fase === 'empiezo') return m.atriles.length > 0;
     if (e.voz) return juzga(m, e);
@@ -125,7 +164,8 @@
     const e = app.estado();
     if (!e.enJuego) { if (!$('portada').hidden) { $('portada').hidden = true; } $('sala').hidden = false; }
     pintarSala();
-    const comun = { rev: ++rev, sala: { ajustes, atriles: [0, 1, 2].map((i) => ({ nombre: nombres[i], ocupado: duenyo(i) !== null })) } };
+    const p = presentador();
+    const comun = { rev: ++rev, sala: { ajustes, presenta: p ? p.nombre || 'otra persona' : '', atriles: [0, 1, 2].map((i) => ({ nombre: nombres[i], ocupado: duenyo(i) !== null })) } };
     moviles.forEach((m, id) => {
       if (!m.conectado) return;
       const suyo = { ...e };
@@ -133,9 +173,11 @@
         const mando = m.atriles.includes(e.turno);
         suyo.acciones = e.acciones.map((a, i) => ({ ...a, i })).filter((a) => permite(m, e, a));
         if (!mando) { suyo.teclado = null; suyo.tiro = null; suyo.linea = ''; }
-        suyo.solucion = e.voz && juzga(m, e) ? e.solucion : '';
+        suyo.solucion = e.voz && !m.presenta && juzga(m, e) ? e.solucion : '';
+        // La chuleta con la solución solo sale hacia el móvil de quien presenta.
+        if (!m.presenta) delete suyo.chuleta;
       }
-      enlace.enviar(id, { ...comun, mios: m.atriles, juego: suyo });
+      enlace.enviar(id, { ...comun, mios: m.atriles, presento: !!m.presenta, juego: suyo });
     });
   }
   function pintarSala() {
@@ -152,7 +194,9 @@
       d.append(n, t);
       caja.append(d);
     });
-    if (enlace && enlace.canal.readyState === 1) $('avisoSala').textContent = sentados().length ? 'Cuando estéis todos, pulsad en un móvil «Empezar el programa».' : 'Esperando a los móviles...';
+    const p = presentador();
+    $('presenta').textContent = p ? `Presenta ${p.nombre || 'una persona con su móvil'}` : '';
+    if (enlace && enlace.abierto) $('avisoSala').textContent = sentados().length ? 'Cuando estéis todos, pulsad en un móvil «Empezar el programa».' : 'Esperando a los móviles...';
   }
 
   $('botonTele').addEventListener('click', abrirSala);

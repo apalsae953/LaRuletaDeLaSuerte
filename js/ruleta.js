@@ -74,7 +74,11 @@
         const g = h.encima || h.base;
         if (g.tipo === 'cifra') this.gajo(centro, 15, color[0], color[1], [g.valor + '€'], this.svg);
         else if (g.tipo === 'triple') ['x2', 'cero', 'medio'].forEach((t, k) => this.gajo(centro + (k - 1) * 5, 5, ...ASPECTO[t], this.svg));
-        else this.gajo(centro, 15, ...ASPECTO[g.tipo === 'gran' ? 'gran' + g.mitad : g.tipo], this.svg);
+        else {
+          // Los premios llevan escrito lo que valen.
+          const [fondo, tinta, lineas] = ASPECTO[g.tipo === 'gran' ? 'gran' + g.mitad : g.tipo];
+          this.gajo(centro, 15, fondo, tinta, g.valor ? [...lineas, g.valor + '€'] : lineas, this.svg);
+        }
       });
       this.remate(24);
     }
@@ -84,7 +88,7 @@
       const ancho = 360 / n;
       const tonos = ['#1263c6', '#de1f26', '#fbc403'];
       for (let i = 0; i < n; i++) {
-        // El bote va a la vista para poder apuntarle; el resto son sobres cerrados.
+        // El bote va a la vista para que se sepa qué se juega; el resto son sobres cerrados.
         if (i === bote) { this.gajo(i * ancho, ancho, 'url(#degBote)', '#1a1130', ['BOTE'], this.svg); continue; }
         this.gajo(i * ancho, ancho, i === n - 1 ? '#7d2b93' : tonos[i % 3], '#fff', [], this.svg);
         const g = crear('g', { transform: `rotate(${i * ancho}) translate(0 ${-R + 95}) rotate(180)` }, this.svg);
@@ -99,23 +103,7 @@
     // La fuerza (de 0 a 1) alarga el recorrido hasta una vuelta más, así que decide dónde cae.
     recorrido(fuerza, vueltas = 2) { return 360 * (vueltas + fuerza); }
 
-    // Marca la zona donde caería el tiro si se soltase ahora.
-    apuntar({ fuerza, jugador, error }) {
-      if (!this.mira || !this.mira.isConnected) {
-        const arco = (grados) => {
-          const [x1, y1] = polar(-grados, R + 4); const [x2, y2] = polar(grados, R + 4);
-          const [x3, y3] = polar(grados, 200); const [x4, y4] = polar(-grados, 200);
-          return `M${x1} ${y1}A${R + 4} ${R + 4} 0 0 1 ${x2} ${y2}L${x3} ${y3}A200 200 0 0 0 ${x4} ${y4}Z`;
-        };
-        this.mira = crear('g', {}, this.svg);
-        crear('path', { d: arco(error), fill: '#fff', 'fill-opacity': 0.28, stroke: '#0d0738', 'stroke-width': 18, 'stroke-linejoin': 'round' }, this.mira);
-        crear('path', { d: arco(error), fill: 'none', stroke: '#fff', 'stroke-width': 9, 'stroke-linejoin': 'round' }, this.mira);
-      }
-      this.mira.setAttribute('transform', `rotate(${FLECHAS[jugador] - this.angulo - this.recorrido(fuerza)})`);
-    }
-    quitarMira() { if (this.mira) this.mira.remove(); this.mira = null; }
-
-    // Del tiro sale el gajo: puntería más un poco de suerte.
+    // Del tiro sale el gajo: la fuerza orienta, pero manda la suerte.
     calcular({ fuerza, jugador, total = 24, error, azar = Math.random }) {
       const ancho = 360 / total;
       const normal = Math.sqrt(-2 * Math.log(1 - azar())) * Math.cos(2 * Math.PI * azar());

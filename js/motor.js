@@ -288,7 +288,8 @@
       }
       this.ponerPanel(this.frases.pedir({ pregunta: 'pregunta', bote: 'comida' }[r.variante] || 'normal'));
       if (r.variante === 'oculta') {
-        const letras = [...new Set(this.panel.celdas.filter((c) => c.tipo === 'letra').map((c) => c.base))];
+        // Siempre una consonante: las vocales se compran, no se aciertan.
+        const letras = [...new Set(this.panel.celdas.filter((c) => c.tipo === 'letra' && RDS.CONSONANTES.includes(c.base)).map((c) => c.base))];
         this.panel.oculta = { letra: letras[this.entero(letras.length)], jugador: null };
       }
       this.abrirPanel();
@@ -323,12 +324,23 @@
         this.fase = 'preparados';
         return this.aviso('Dos minutos. Una letra por turno y sin ruleta. Resolverlo vale 300 €.');
       }
-      this.entrarTurno();
+      this.entrarTurno(this.anuncio());
     }
     elegirTema(i) {
       this.exigir('elegir');
       this.ponerPanel(this.rondaActual.opciones[i]);
-      this.entrarTurno();
+      this.entrarTurno(this.anuncio());
+    }
+    // Al abrir el panel se dice qué premios hay en la ruleta y cuánto valen.
+    anuncio() {
+      const nombre = (g) => g.nombre[0].toLowerCase() + g.nombre.slice(1);
+      const buscar = (tipo) => { const h = this.ruleta.find((x) => x.encima && x.encima.tipo === tipo); return h && h.encima; };
+      const premio = buscar('premio');
+      const gran = buscar('gran');
+      const lista = [];
+      if (premio) lista.push(`premio, ${nombre(premio)} (${premio.valor} €)`);
+      if (gran) lista.push(`gran premio, ${nombre(gran)} (${gran.valor} €)`);
+      return `Turno de ${this.actual.nombre}.${lista.length ? ` En la ruleta: ${lista.join('; ')}.` : ''}`;
     }
     empezarCrono() { this.exigir('preparados'); this.fase = 'crono'; this.aviso(`${this.actual.nombre}, di una letra.`); }
 
@@ -378,6 +390,8 @@
         x2: 'X2: acierta una consonante y doblas tu marcador.', medio: '1/2: si aciertas, tu marcador se queda en la mitad.',
         expres: 'Exprés. Di una consonante y decide si afrontas el reto.', bote: 'El gajo del bote. Acierta una consonante y resuelve.',
       };
+      if (g.tipo === 'premio') textos.premio = `Premio de ${g.valor} €: acierta una consonante, y lo cobras si resuelves.`;
+      if (g.tipo === 'gran') textos.gran = `Media parte del gran premio de ${g.valor} €. Acierta una consonante y te la llevas.`;
       this.aviso(textos[g.tipo] || `${NOMBRES[g.tipo]}: acierta una consonante y te lo llevas.`);
     }
 
@@ -415,7 +429,7 @@
         this.ruleta[this.tirada.hueco].encima = null;
         j.gajos.push(g);
         this.emitir('levanta', { jugador: this.turno, gajo: g });
-        texto += g.tipo === 'premio' ? ` Premio: ${g.nombre}. Será tuyo si resuelves.` : g.tipo === 'gran' ? ` Media parte del gran premio: ${g.nombre}.` : ` Te llevas «${NOMBRES[g.tipo]}».`;
+        texto += g.tipo === 'premio' ? ` Premio: ${g.nombre.toLowerCase()}, ${g.valor} €. Lo cobras si resuelves.` : g.tipo === 'gran' ? (j.gajos.filter((x) => x.tipo === 'gran').length === 2 ? ` Ya tienes las dos mitades: ${g.valor} € más si resuelves.` : ` Media parte del gran premio de ${g.valor} €. Falta la otra mitad y resolver.`) : ` Te llevas «${NOMBRES[g.tipo]}».`;
       }
       this.ultima = g;
       this.entrarTurno(texto + (this.quedanConsonantes ? '' : ' Ya no quedan consonantes.'));
@@ -443,9 +457,21 @@
       if (!n) this.emitir('fallo', { letra });
       if (!this.ocultas().length) return this.panelGanado();
       const previo = repetida ? `La ${letra} ya estaba dicha.` : n ? `Hay ${n === 1 ? 'una' : n} ${letra}.` : `No hay ${letra}.`;
+      this.pasarCrono(previo);
+    }
+    // En el crono el turno pasa tras cada letra, fallo o silencio.
+    pasarCrono(previo) {
+      if (this.rondaActual.ultima) return this.tiempoAgotado();
       this.turno = this.siguiente(this.turno);
       this.emitir('turno', { jugador: this.turno });
       this.aviso(`${previo} Letra para ${this.actual.nombre}.`);
+    }
+    sinLetra() { this.exigir('crono'); this.pasarCrono(`${this.actual.nombre} se queda sin tiempo.`); }
+    // El crono llega a cero: quien tiene el turno conserva su tiempo para una última jugada.
+    ultimaCrono() {
+      this.exigir('crono');
+      this.rondaActual.ultima = true;
+      this.aviso(`Se acabó el crono. Última oportunidad para ${this.actual.nombre}: resuelve o di una letra.`);
     }
 
     // ---------- Gajos en la mano ----------
@@ -607,11 +633,8 @@
       }
       if (acierto) { this.panelGanado(); return true; }
       if (previa === 'expres') { this.quebrar(); this.perderTurno('No es correcto. Quiebra en el Exprés.'); }
-      else if (previa === 'crono') {
-        this.turno = this.siguiente(this.turno);
-        this.emitir('turno', { jugador: this.turno });
-        this.aviso(`No es correcto. Letra para ${this.actual.nombre}.`);
-      } else this.perderTurno('No es correcto.');
+      else if (previa === 'crono') this.pasarCrono('No es correcto.');
+      else this.perderTurno('No es correcto.');
       return false;
     }
     panelGanado() {

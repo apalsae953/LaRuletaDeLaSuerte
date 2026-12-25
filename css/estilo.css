@@ -101,12 +101,14 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 @keyframes voltear { from { transform: rotateY(90deg); background: #35c8ff; } }
 .casilla.escrita { background: #fff3bf; color: #7a4a00; }
 .casilla.cursor { background: var(--oro); }
+.casilla.errata { background: var(--rojo); color: #fff; animation: temblar 0.35s 2; }
+@keyframes temblar { 25% { transform: translateX(-6%); } 75% { transform: translateX(6%); } }
 
 .pista { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 2px; min-height: 38px; }
 .pista strong { font-size: clamp(1.05rem, calc(var(--w) * 0.03), 1.5rem); line-height: 1.1; }
 .categoria { background: var(--oro); color: var(--tinta); font-weight: 800; font-size: 0.875rem; padding: 2px 8px; border-radius: 4px; margin-right: 8px; white-space: nowrap; }
 .indicador { font: 900 1.7rem/1 var(--letras); color: var(--oro); white-space: nowrap; font-variant-numeric: tabular-nums; }
-#valor { margin-left: auto; }
+#valor, #relojLetra { margin-left: auto; }
 .reloj { color: #fff; background: #0d0738; border-radius: 6px; padding: 3px 8px; min-width: 2.6em; text-align: center; }
 .indicador.apura { color: #ff6b6b; }
 
@@ -205,6 +207,9 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 .creditos { margin-top: 16px; font-size: 0.875rem; color: #5a4f80; }
 
 @media (max-width: 640px) {
+  /* Los dos relojes del crono caben junto a la pista. */
+  .pista { gap: 6px; } .pista > div { min-width: 0; }
+  #relojLetra:not([hidden]), #relojLetra:not([hidden]) + .reloj { font-size: 1.25rem; padding: 3px 6px; min-width: 0; flex: none; }
   .concursantes, .ajustes { grid-template-columns: 1fr; gap: 8px; }
   .concursante { grid-template-columns: 1fr auto; align-items: center; border-radius: 8px; }
   .teclado { grid-template-columns: repeat(9, 1fr); }
@@ -267,6 +272,8 @@ html.tele { font-size: max(16px, calc(var(--dvh) * 2.15)); --w: min(94vw, calc(v
 .asientos { display: grid; grid-template-columns: repeat(3, minmax(0, 15rem)); gap: 14px; }
 .asiento { background: var(--c); color: var(--sobre); border-radius: 14px 14px 4px 4px; padding: 0.8rem 1.4rem; display: grid; justify-items: center; }
 .asiento strong { font-size: 1.4rem; }
+.presenta { font-size: 1.4rem; font-weight: 800; color: var(--oro); }
+.presenta:empty { display: none; }
 .asiento.libre { filter: brightness(0.55) saturate(0.8); }
 
 @media (prefers-reduced-motion: reduce) {

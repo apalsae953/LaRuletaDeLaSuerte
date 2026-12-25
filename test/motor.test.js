@@ -185,3 +185,28 @@ test('trescientos programas completos jugados por máquinas terminan sin errores
   }
   console.log('pasos max', pasosMax, 'ganador medio', Math.round(totales.reduce((a, b) => a + b) / totales.length), JSON.stringify(acciones));
 });
+
+test('los premios dicen lo que valen, no se pueden gastar y se cobran al resolver', () => {
+  const m = crear();
+  const premio = m.ruleta.find((h) => h.encima && h.encima.tipo === 'premio').encima;
+  assert.match(m.anuncio(), new RegExp(`${premio.nombre.slice(1)} \\(${premio.valor} €\\)`));
+  m.actual.marcador = 0; m.actual.gajos = [{ tipo: 'premio', valor: 450, nombre: 'Una bicicleta' }, { tipo: 'gran', mitad: 1, valor: 1500, nombre: 'V' }, { tipo: 'gran', mitad: 2, valor: 1500, nombre: 'V' }];
+  assert.equal(m.puedeComprar, false, 'el premio no sirve para comprar vocales');
+  const antes = m.actual.total; const quien = m.turno;
+  m.iniciarResolucion(); m.resultado(true);
+  assert.equal(m.jugadores[quien].total - antes, 1950);
+});
+
+test('la letra oculta siempre es una consonante', () => {
+  for (let k = 0; k < 300; k++) {
+    const m = crear({ rondas: [{ tipo: 'ruleta', variante: 'oculta' }], azar: Math.random });
+    assert.ok(RDS.CONSONANTES.includes(m.panel.oculta.letra), m.panel.oculta.letra);
+  }
+});
+test('crono: quien calla pasa el turno y, con el crono a cero, queda una última jugada', () => {
+  let m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.sinLetra(); assert.equal(m.turno, 1); assert.equal(m.fase, 'crono');
+  m.ultimaCrono(); assert.equal(m.turno, 1); assert.equal(m.fase, 'crono'); resolver(m); assert.equal(m.jugadores[1].total, 300);
+  for (const gastar of [(x) => x.letraCrono('S'), (x) => x.sinLetra(), (x) => resolver(x, 'mal')]) {
+    m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.ultimaCrono(); gastar(m); assert.equal(m.fase, 'finPanel'); assert.equal(m.jugadores[0].total, 0);
+  }
+});

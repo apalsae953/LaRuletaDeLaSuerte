@@ -9,6 +9,9 @@
   const SEGUNDOS_TURNO = 30;
   const SEGUNDOS_EXPRES = 45;
   const SEGUNDOS_CRONO = 120;
+  // Tiempo propio de cada jugador en el crono y para decir la solución en voz alta.
+  const SEGUNDOS_LETRA = { reloj: 10, calma: 20 };
+  const SEGUNDOS_VOZ = { reloj: 15, calma: 30 };
   const euros = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
 
   const almacen = (() => { try { localStorage.setItem('rds.prueba', '1'); return localStorage; } catch { return null; } })();
@@ -21,6 +24,7 @@
   let ocupado = false;
   let pidiendoVocal = false;
   let escrito = null; // letras tecleadas al resolver: índice de casilla -> letra
+  let errata = -1; // casilla con la letra equivocada
   let automata = null;
   let partida = 0; // invalida lo pendiente al salir de una partida
 
@@ -102,10 +106,10 @@
   const EXPLICACION = {
     quiebra: 'Pierdes el turno, el dinero del panel y el premio.', pierde: 'Pasa el turno al siguiente.',
     doy: 'Entregas tu dinero y tus gajos al rival que elijas. Conservas el turno.', x2: 'Doblas tu marcador.', medio: 'Tu marcador se queda en la mitad.',
-    comodin: 'Evita perder el turno una vez. Tras una quiebra, sigues, pero desde cero.', premio: 'Regalo que se cobra al resolver ese panel.',
+    comodin: 'Evita perder el turno una vez. Tras una quiebra, sigues, pero desde cero.', premio: 'Vale el dinero que lleva escrito. Se cobra solo si resuelves ese panel; hasta entonces no se puede gastar.',
     ayuda: 'Un sobre de color en la final: consonante, vocal o cinco segundos extra.', doble: 'Tras acertar, otra consonante por la misma cifra.',
     robo: 'Tras acertar una consonante, quitas a un rival su dinero y todos sus gajos.', vocales: 'Descubre todas las vocales gratis.',
-    empiezo: 'Te deja abrir un panel que no te tocaba.', gran1: 'Gran premio: hay que levantar las dos mitades y resolver.',
+    empiezo: 'Te deja abrir un panel que no te tocaba.', gran1: 'Gran premio: con las dos mitades, resuelve y cobras lo que llevan escrito. Media parte no vale nada.',
     expres: 'Tras acertar, 45 segundos para resolver sin ruleta. Un fallo es quiebra.', bote: 'Acierta consonante y resuelve para llevarte el bote.',
   };
   for (const [tipo, texto] of Object.entries(EXPLICACION)) {
@@ -113,11 +117,16 @@
     li.append(ficha({ tipo: tipo.replace('1', ''), mitad: 1 }), ' ' + texto);
     $('listaGajos').append(li);
   }
-  document.querySelectorAll('[data-reglas]').forEach((b) => b.addEventListener('click', () => { reloj.pausar(); $('reglas').showModal(); }));
-  $('reglas').addEventListener('close', () => { if (motor && !ocupado) reloj.seguir(); });
+  document.querySelectorAll('[data-reglas]').forEach((b) => b.addEventListener('click', () => { reloj.pausar(); relojLetra.pausar(); $('reglas').showModal(); }));
+  $('reglas').addEventListener('close', () => { if (motor && !ocupado) { reloj.seguir(); relojLetra.seguir(); } });
 
   // Nombres cortos para que quepan muchos gajos en el atril.
   const CORTOS = { vocales: 'Vocales', doble: 'Doble', ayuda: 'Ayuda', robo: 'Me lo quedo', super: 'Supercomodín', gran: 'Gran premio', empiezo: 'Empiezo yo', comodin: 'Comodín', premio: 'Premio' };
+  function nombreFicha(g) {
+    if (g.tipo === 'premio') return `Premio ${euros(g.valor)}`;
+    if (g.tipo === 'gran') return `Medio gran premio ${euros(g.valor)}`;
+    return CORTOS[g.tipo];
+  }
   function ficha(g) {
     const [fondo, tinta, lineas] = RDS.ASPECTO[g.tipo === 'gran' ? 'gran' + g.mitad : g.tipo] || ['#6a1fd0', '#fff', ['SUPERCOMODÍN']];
     const s = document.createElement('button');
@@ -133,7 +142,7 @@
   }
 
   // ---------- Relojes ----------
-  const reloj = {
+  const crearReloj = (id, rotulo = '') => ({
     clave: null, resta: 0, id: null, alAgotar: null,
     // Con la misma clave el reloj continúa; con otra, empieza de nuevo.
     usar(clave, segundos, alAgotar) {
@@ -153,20 +162,24 @@
       }, 1000);
     },
     pausar() { clearInterval(this.id); this.id = null; },
-    quitar() { this.pausar(); this.clave = null; $('indicador').hidden = true; },
+    quitar() { this.pausar(); this.clave = null; $(id).hidden = true; },
     pintar() {
-      const o = $('indicador');
+      const o = $(id);
       o.hidden = false;
-      o.textContent = this.resta >= 60 ? `${Math.floor(this.resta / 60)}:${String(this.resta % 60).padStart(2, '0')}` : this.resta + ' s';
+      o.textContent = rotulo + (this.resta >= 60 ? `${Math.floor(this.resta / 60)}:${String(this.resta % 60).padStart(2, '0')}` : this.resta + ' s');
       o.classList.toggle('apura', this.resta <= 5);
       avisar();
     },
-  };
+  });
+  const reloj = crearReloj('indicador');
+  // El crono lleva dos: el general y el de la letra de cada jugador.
+  const relojLetra = crearReloj('relojLetra', 'Letra ');
   let bucle = null;
   // Reloj general aparcado mientras se escribe (crono, exprés y final).
   let aparcado = null;
   function detenerTodo() {
     reloj.quitar();
+    relojLetra.quitar();
     aparcado = null;
     clearTimeout(bucle); bucle = null;
     clearTimeout(automata); automata = null;
@@ -182,6 +195,7 @@
     clearTimeout(automata);
     clearTimeout(bucle);
     reloj.pausar();
+    relojLetra.pausar();
     cola = [];
     $('plato').classList.add('ocupado');
     avisar();
@@ -286,6 +300,7 @@
     const p = $('panel');
     p.textContent = '';
     escrito = null;
+    errata = -1;
     let i = 0;
     RDS.FILAS.forEach((ancho) => {
       const fila = document.createElement('div');
@@ -310,7 +325,8 @@
     if (escrito && !c.visible && c.tipo === 'letra') {
       d.textContent = escrito.get(i) || '';
       d.classList.toggle('escrita', escrito.has(i));
-      d.classList.toggle('cursor', i === hueco());
+      d.classList.toggle('errata', i === errata);
+      d.classList.toggle('cursor', errata < 0 && i === hueco());
     }
   }
   function pintarFlechas() {
@@ -345,8 +361,8 @@
       g.className = 'gajos';
       j.gajos.forEach((x) => {
         const b = ficha(x);
-        b.textContent = CORTOS[x.tipo];
-        b.title = RDS.NOMBRES[x.tipo] + (x.nombre ? ': ' + x.nombre : '');
+        b.textContent = nombreFicha(x);
+        b.title = RDS.NOMBRES[x.tipo] + (x.nombre ? `: ${x.nombre}, ${euros(x.valor)} si resuelve` : '');
         if (i === motor.turno && usables.includes(x.tipo) && !g.querySelector(`.usable[data-tipo="${x.tipo}"]`)) {
           b.classList.add('usable');
           b.tabIndex = 0;
@@ -427,8 +443,6 @@
           ['pointerup', 'pointerleave', 'pointercancel'].forEach((x) => ver.addEventListener(x, ocultar));
           boton('Correcto', () => cerrarResolucion(true), { principal: true });
           boton('Incorrecto', () => cerrarResolucion(false));
-        } else {
-          boton('Borrar', borrar);
         }
         break;
       default: break;
@@ -508,8 +522,8 @@
   }
 
   // ---------- Ruleta: se ve entera, se coge fuerza y se suelta ----------
-  // Vaivén de la fuerza (ms) e imprecisión (grados) de cada ruleta.
-  const TIRO = { normal: { total: 24, periodo: 3400, error: 11 }, final: { periodo: 2400, error: 20 } };
+  // La fuerza orienta el tiro, pero no se enseña dónde caerá: vaivén (ms) e imprecisión (grados).
+  const TIRO = { normal: { total: 24, periodo: 2600, error: 45 }, final: { periodo: 2400, error: 45 } };
   let tiro = null;
   function tirar() { abrirTiro(false); }
   function girarFinal() { abrirTiro(true); }
@@ -522,11 +536,10 @@
     $('botonLanzar').hidden = deMaquina;
     $('botonVolver').hidden = deMaquina || final;
     $('fuerza').style.transform = 'scaleX(0)';
-    textoTiro(deMaquina ? `Tira ${motor.actual.nombre}.` : `${motor.actual.nombre}, mantén pulsado${alCambiar ? ' en el móvil' : ''}. Suelta cuando la marca pase por ${final ? 'el bote' : 'el gajo que quieras'}.`);
+    textoTiro(deMaquina ? `Tira ${motor.actual.nombre}.` : `${motor.actual.nombre}, mantén pulsado${alCambiar ? ' en el móvil' : ''}. ${final ? 'El gajo dorado es el bote. ' : ''}Suelta con la fuerza que quieras.`);
     pintarFlechas();
     encuadrar();
     $('plato').classList.add('lanzando');
-    marcar();
     avisar();
     if (deMaquina) {
       const mio = tiro;
@@ -536,7 +549,6 @@
   }
   function textoTiro(t) { $('lanzTexto').textContent = t; }
   function marcar() {
-    ruleta.apuntar(tiro);
     $('fuerza').style.transform = `scaleX(${tiro.fuerza})`;
   }
   function cargar() {
@@ -572,7 +584,6 @@
       textoTiro('Gira la ruleta...');
       avisar();
       await espera(260);
-      ruleta.quitarMira();
       await ruleta.rodar(d.giro, mio.total, () => RDS.sonido.tocar('clic'));
       if (motor !== m) return;
       textoTiro(gajo.tipo === 'cifra' ? euros(gajo.valor) : gajo.tipo === 'sobre' ? 'Sobre cerrado' : RDS.NOMBRES[gajo.tipo]);
@@ -589,7 +600,6 @@
   function cerrarTiro() {
     if (!tiro) return;
     tiro = null;
-    ruleta.quitarMira();
     $('plato').classList.remove('lanzando');
     $('lanzador').hidden = true;
     avisar();
@@ -682,6 +692,7 @@
     const i = hueco();
     if (i < 0) return;
     escrito.set(i, l);
+    if (l !== motor.panel.celdas[i].base) return void equivocarse(i, l);
     huecos().forEach((k) => pintarCasilla(k));
     avisar();
     if (hueco() < 0) {
@@ -689,13 +700,29 @@
       cerrarResolucion(texto);
     }
   }
-  function borrar() {
-    if (!escrito || ocupado) return;
-    const ultimo = huecos().filter((k) => escrito.has(k)).pop();
-    if (ultimo === undefined) return;
-    escrito.delete(ultimo);
-    huecos().forEach((k) => pintarCasilla(k));
-    avisar();
+  // Una letra mal puesta es un fallo al momento: se enseña en rojo y se acaba el intento.
+  const CASTIGO_FINAL = 3; // segundos que cuesta fallar en la final
+  function equivocarse(i, l) {
+    errata = i;
+    actuar(async () => {
+      const m = motor;
+      huecos().forEach((k) => pintarCasilla(k));
+      $('mensaje').textContent = `Error: la ${l} no va ahí.`;
+      RDS.sonido.tocar('fallo');
+      avisar();
+      await espera(1300);
+      if (motor !== m) return;
+      escrito = null;
+      errata = -1;
+      m.resultado(false);
+      cola = cola.filter((e) => e.tipo !== 'fallo'); // ya ha sonado
+      m.panel.celdas.forEach((_, k) => pintarCasilla(k));
+      restaurarReloj();
+      if (m.fase === 'finalReloj') {
+        reloj.resta -= CASTIGO_FINAL;
+        if (reloj.resta <= 0) { reloj.quitar(); m.tiempoAgotado(); }
+      }
+    });
   }
   function cerrarResolucion(valor) {
     actuar(() => {
@@ -718,14 +745,26 @@
     // Si el tiempo se acaba con la ruleta ya en la mano, sale el tiro tal y como esté.
     const agotar = () => (tiro ? lanzar(tiro.fuerza) : actuar(() => { m.tiempoAgotado(); }));
     if (f === 'expres') reloj.usar('expres' + m.ronda, SEGUNDOS_EXPRES, agotar);
-    else if (f === 'crono') reloj.usar('crono' + m.ronda, SEGUNDOS_CRONO, agotar);
+    else if (f === 'crono') {
+      if (m.rondaActual.ultima) reloj.quitar();
+      else reloj.usar('crono' + m.ronda, SEGUNDOS_CRONO, () => actuar(() => m.ultimaCrono()));
+    }
     else if (f === 'finalReloj') reloj.usar('final', m.final.segundos, agotar);
     else if (f === 'escribiendo' && !m.actual.maquina && ajustes.modo === 'escribir') {
       const segundos = Math.round(8 + huecos().length * (ajustes.ritmo === 'calma' ? 3 : 1.5));
       reloj.usar('escribir', segundos, () => cerrarResolucion(false));
+    } else if (f === 'escribiendo' && !m.actual.maquina) {
+      // En voz alta decide quien juzga; al llegar a cero solo se avisa.
+      reloj.usar('voz', SEGUNDOS_VOZ[ajustes.ritmo], () => {
+        $('mensaje').textContent = `Tiempo. ¿Ha acertado ${m.actual.nombre}?`;
+        RDS.sonido.tocar('fallo');
+        avisar();
+      });
     } else if (['turno', 'consonante', 'doble'].includes(f) && ajustes.ritmo === 'reloj' && !m.actual.maquina) {
       reloj.usar(`jugada${contadorJugadas++}`, SEGUNDOS_TURNO, agotar);
     } else reloj.quitar();
+    if (f === 'crono' && !m.actual.maquina) relojLetra.usar(`letra${m.ronda}-${m.turno}-${!!m.rondaActual.ultima}`, SEGUNDOS_LETRA[ajustes.ritmo], () => actuar(() => m.sinLetra()));
+    else relojLetra.quitar();
     pintarPista();
     if (f === 'velocidad') { bucle = setTimeout(pasoVelocidad, 700); return; }
     if (f === 'empiezo') {
@@ -767,7 +806,6 @@
       if (j >= 0) pulsar(j);
       return;
     }
-    if (t === 'BACKSPACE') return borrar();
     if (t === 'ENTER' || t === ' ') {
       if (document.activeElement && document.activeElement.closest('button')) return;
       const b = $('acciones').querySelector('.principal');
@@ -795,10 +833,11 @@
       enJuego: true, fase: f, ocupado: parado, turno: m.turno, colectiva: COLECTIVAS.includes(f), voz,
       mensaje: $('mensaje').textContent, progreso: $('progreso').textContent, categoria: m.panel.categoria, pista: m.panel.pista,
       reloj: $('indicador').hidden ? '' : $('indicador').textContent, apura: $('indicador').classList.contains('apura'),
+      relojLetra: $('relojLetra').hidden ? '' : $('relojLetra').textContent, apuraLetra: $('relojLetra').classList.contains('apura'),
       jugadores: m.jugadores.map((j, i) => ({
         nombre: j.nombre, maquina: j.maquina, marcador: euros(j.marcador), total: euros(j.total) + (j.coche ? ' y coche' : ''),
         bloqueado: f === 'velocidad' && m.rondaActual.bloqueados.includes(i),
-        gajos: j.gajos.map((g) => { const x = ficha(g); return { tipo: g.tipo, texto: CORTOS[g.tipo], fondo: x.style.getPropertyValue('--fondo'), tinta: x.style.getPropertyValue('--tintaf'), usable: i === m.turno && usables.includes(g.tipo) }; }),
+        gajos: j.gajos.map((g) => { const x = ficha(g); return { tipo: g.tipo, texto: nombreFicha(g), fondo: x.style.getPropertyValue('--fondo'), tinta: x.style.getPropertyValue('--tintaf'), usable: i === m.turno && usables.includes(g.tipo) }; }),
       })),
       acciones: parado || tiro ? [] : [...$('acciones').querySelectorAll('button:not(.secreto)')].map((b) => ({
         texto: b.firstChild.textContent, nota: b.querySelector('small') ? b.querySelector('small').textContent : '', clase: b.className, apagado: b.disabled, jugador: b.dataset.jugador === undefined ? null : Number(b.dataset.jugador),
@@ -807,6 +846,8 @@
       tiro: tiro && !tiro.soltado ? { periodo: tiro.periodo, final: tiro.final } : null,
       linea: escribiendo && !voz && escrito ? RDS.lineaPanel(m.panel.celdas, escrito) : '',
       solucion: voz ? RDS.limpiar(m.panel.texto) : '',
+      // Chuleta de quien presenta: la tele solo se la manda a esa persona.
+      chuleta: { solucion: m.panel.texto ? RDS.limpiar(m.panel.texto) : '', respuesta: f === 'enigma' ? m.rondaActual.enigma.respuesta : f === 'pregunta' ? m.panel.respuesta : '' },
     };
   }
   RDS.app = {

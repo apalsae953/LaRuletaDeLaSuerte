@@ -13,7 +13,7 @@
   let huella = '';
   let cambiando = false;
   let hayTele = false;
-  let espectador = false; // presentador: mira y juzga, pero no lleva atril
+  let espectador = false; // mira la partida sin atril
   let pulso = null; // instante en que se empezó a mantener pulsado
 
   function mostrar(id) { for (const x of ['entrar', 'espera', 'sentarse', 'mando']) $(x).hidden = x !== id; }
@@ -24,23 +24,29 @@
   async function arrancar() {
     let sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase();
     if (!/^[A-Z]{4}$/.test(sala)) {
-      try { const r = await (await fetch('/api/red')).json(); if (r.salas.length === 1) [sala] = r.salas; } catch { /* se pide el código */ }
+      const casa = await RDS.buscarCasa();
+      if (casa && casa.salas.length === 1) [sala] = casa.salas;
     }
     if (/^[A-Z]{4}$/.test(sala)) conectar(sala); else mostrar('entrar');
   }
   $('formCodigo').addEventListener('submit', (e) => { e.preventDefault(); conectar($('codigo').value.toUpperCase()); });
-  function conectar(sala) {
+  async function conectar(sala) {
     mostrar('espera');
-    enlace = new RDS.Enlace({
+    const opciones = {
       sala, quien,
       alRecibir: (m) => {
-        if (m.de === 'sala') { hayTele = m.tele; if (!hayTele) esperar('Esperando a la tele. Comprueba que el juego sigue abierto en ella.'); else huella = ''; return; }
+        if (m.de === 'sala') { hayTele = m.tele; if (!hayTele) esperar(`Esperando a la tele. Comprueba que tiene el juego abierto y que su código es ${sala}.`); else huella = ''; return; }
         if (m.de !== 'tele' || (ultimo && m.datos.rev <= ultimo.rev && m.datos.rev > ultimo.rev - 500)) return;
         ultimo = m.datos;
         pintar();
       },
       alEstado: (bien) => { if (!bien) esperar('Se ha perdido la conexión. Reintentando...'); },
-    });
+      alFallar: () => esperar('Este navegador no permite conectar con la tele. Prueba con Chrome o Safari.'),
+    };
+    try { enlace = await RDS.enlazar(await RDS.buscarCasa(), opciones); } catch {
+      esperar('No se ha podido conectar. Comprueba internet; se vuelve a intentar enseguida.');
+      setTimeout(() => conectar(sala), 4000);
+    }
   }
   function esperar(texto) { ultimo = null; huella = ''; $('textoEspera').textContent = texto; mostrar('espera'); }
 
@@ -57,16 +63,22 @@
     nombre.setAttribute('aria-label', `Nombre del atril ${c}`);
     nombre.value = previos[i] || '';
     marca.addEventListener('change', () => { tocado = true; sentar(); if (marca.checked) nombre.focus(); });
-    nombre.addEventListener('input', () => { if (nombre.value && !marca.checked) marca.checked = true; tocado = true; });
+    nombre.addEventListener('input', () => { tocado = true; if (nombre.value && !marca.checked) { marca.checked = true; sentar(); } });
     nombre.addEventListener('change', sentar);
     $('sitios').append(d);
   });
   let tocado = false;
+  $('nombrePresento').value = guardado(localStorage, 'rds.nombrePresenta') || '';
+  $('presento').addEventListener('change', () => { tocado = true; sentar(); if ($('presento').checked) $('nombrePresento').focus(); });
+  $('nombrePresento').addEventListener('input', () => { tocado = true; if ($('nombrePresento').value && !$('presento').checked) { $('presento').checked = true; sentar(); } });
+  $('nombrePresento').addEventListener('change', sentar);
   const elegidos = () => [0, 1, 2].filter((i) => $('sitio' + i).checked);
   function sentar() {
     const nombres = [0, 1, 2].map((i) => $('nombre' + i).value.trim());
     guardado(localStorage, 'rds.nombresMando', JSON.stringify(nombres));
-    enviar('sentar', { atriles: elegidos(), nombres });
+    const nombrePresenta = $('nombrePresento').value.trim();
+    guardado(localStorage, 'rds.nombrePresenta', nombrePresenta);
+    enviar('sentar', { atriles: elegidos(), nombres, presenta: $('presento').checked, nombrePresenta });
   }
   $('formSitio').addEventListener('change', (e) => { if (e.target.type === 'radio') { const f = $('formSitio').elements; enviar('ajustes', { programa: f.programa.value, modo: f.modo.value, ritmo: f.ritmo.value }); } });
   $('formSitio').addEventListener('submit', (e) => {
@@ -81,7 +93,7 @@
   $('cambiar').addEventListener('click', () => { cambiando = true; tocado = false; huella = ''; pintar(); });
 
   function pintarSitios() {
-    const { sala, mios, juego } = ultimo;
+    const { sala, mios, juego, presento } = ultimo;
     mostrar('sentarse');
     COLORES.forEach((c, i) => {
       if (!tocado) $('sitio' + i).checked = mios.includes(i);
@@ -91,12 +103,16 @@
       $('sitio' + i).closest('.sitio').classList.toggle('ajeno', otro);
       if (otro && tocado && !mios.includes(i)) $('sitio' + i).checked = false;
     });
+    const otroPresenta = !!sala.presenta && !presento;
+    if (!tocado || otroPresenta) $('presento').checked = presento;
+    $('textoPresento').textContent = otroPresenta ? `Presentar: ya lo hace ${sala.presenta}` : 'Presentar el programa';
+    $('sitioPresenta').classList.toggle('ajeno', otroPresenta);
     const f = $('formSitio').elements;
     for (const k of ['programa', 'modo', 'ritmo']) f[k].value = sala.ajustes[k];
     document.querySelector('.ajustes-mando').hidden = juego.enJuego;
-    $('botonSentar').textContent = juego.enJuego ? (mios.length ? 'Volver al juego' : 'Mirar sin jugar') : 'Empezar el programa';
+    $('botonSentar').textContent = juego.enJuego ? (mios.length || presento ? 'Volver al juego' : 'Mirar sin jugar') : 'Empezar el programa';
     $('botonSentar').disabled = !juego.enJuego && !sala.atriles.some((a) => a.ocupado);
-    $('ayudaSitio').textContent = juego.enJuego ? 'El atril que dejes lo seguirá la máquina.' : 'Marca uno o varios. Los que queden libres los lleva la máquina.';
+    $('ayudaSitio').textContent = juego.enJuego ? 'El atril que dejes lo seguirá la máquina.' : presento ? 'Marca también los atriles de quien no tenga móvil: los llevarás tú. Los libres los lleva la máquina.' : 'Marca uno o varios. Los que queden libres los lleva la máquina.';
   }
 
   // ---------- Mando ----------
@@ -113,8 +129,8 @@
   function pintar() {
     if (!ultimo) return;
     const j = ultimo.juego;
-    if (!j.enJuego || cambiando || (!ultimo.mios.length && !espectador)) return void pintarSitios();
-    if ($('mando').hidden) mostrar('mando');
+    if (!j.enJuego || cambiando || (!ultimo.mios.length && !espectador && !ultimo.presento)) return void pintarSitios();
+    if ($('mando').hidden) { mostrar('mando'); RDS.mantenerDespierto(); }
     const mio = ultimo.mios.includes(j.turno);
     const activo = !j.colectiva && j.fase !== 'velocidad';
     document.body.className = 'mando ' + (activo && mio ? COLORES[j.turno] + ' mi-turno' : '');
@@ -122,8 +138,11 @@
     $('reloj').hidden = !j.reloj;
     $('reloj').textContent = j.reloj;
     $('reloj').classList.toggle('apura', j.apura);
+    $('relojLetra').hidden = !j.relojLetra;
+    $('relojLetra').textContent = j.relojLetra;
+    $('relojLetra').classList.toggle('apura', j.apuraLetra);
     // Solo se rehace lo que se pulsa si ha cambiado: así no se pierde un toque a medias.
-    const nueva = JSON.stringify([j.acciones, j.teclado, j.jugadores, j.mensaje, j.linea, j.solucion, j.fase, j.turno, j.ocupado, !!j.tiro, ultimo.mios]);
+    const nueva = JSON.stringify([j.acciones, j.teclado, j.jugadores, j.mensaje, j.linea, j.solucion, j.chuleta, ultimo.presento, j.fase, j.turno, j.ocupado, !!j.tiro, ultimo.mios]);
     if (nueva === huella) return;
     huella = nueva;
     const enTurno = activo && mio && !j.jugadores[j.turno].maquina;
@@ -132,7 +151,9 @@
 
     const caja = $('marcadores');
     caja.textContent = '';
-    ultimo.mios.forEach((i) => {
+    // Quien presenta ve los tres marcadores.
+    caja.classList.toggle('todos', ultimo.presento);
+    (ultimo.presento ? [0, 1, 2] : ultimo.mios).forEach((i) => {
       const x = j.jugadores[i];
       const d = document.createElement('div');
       d.className = `atril ${COLORES[i]}${activo && i === j.turno ? ' activo' : ''}`;
@@ -142,13 +163,14 @@
       g.className = 'gajos';
       const vistos = new Set();
       x.gajos.forEach((q) => {
+        const vale = q.usable && !vistos.has(q.tipo) && ultimo.mios.includes(i);
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'ficha' + (q.usable && !vistos.has(q.tipo) ? ' usable' : '');
+        b.className = 'ficha' + (vale ? ' usable' : '');
         b.style.setProperty('--fondo', q.fondo);
         b.style.setProperty('--tintaf', q.tinta);
         b.textContent = q.texto;
-        if (q.usable && !vistos.has(q.tipo)) b.addEventListener('click', () => enviar('gajo', { gajo: q.tipo })); else b.disabled = true;
+        if (vale) b.addEventListener('click', () => enviar('gajo', { gajo: q.tipo })); else b.disabled = true;
         vistos.add(q.tipo);
         g.append(b);
       });
@@ -159,6 +181,14 @@
     $('mensaje').textContent = !activo || mio || j.voz || j.mensaje.includes(j.jugadores[j.turno].nombre) ? j.mensaje : `Turno de ${j.jugadores[j.turno].nombre}. ${j.mensaje}`;
     $('linea').hidden = !j.linea;
     $('linea').textContent = j.linea;
+
+    const ch = ultimo.presento && j.chuleta;
+    $('chuleta').hidden = !(ch && ch.solucion);
+    if (ch) {
+      $('chuletaPista').textContent = `${j.categoria}. ${j.pista}`;
+      $('chuletaSolucion').textContent = ch.solucion;
+      $('chuletaRespuesta').textContent = ch.respuesta ? `Respuesta: ${ch.respuesta}` : '';
+    }
 
     // Pulsadores de la prueba de velocidad.
     const p = $('pulsadores');

@@ -25,13 +25,18 @@
   <p class="estado"><a href="/">Jugar solo en este móvil, sin tele</a></p>
 </main>
 
-<main id="espera" class="espera"><p id="textoEspera" class="mensaje" role="status">Conectando con la tele...</p></main>
+<main id="espera" class="espera"><p id="textoEspera" class="mensaje" role="status">Conectando con la tele...</p><p class="estado"><a href="/m">Escribir otro código</a></p></main>
 
 <!-- Elegir atril. -->
 <main id="sentarse" hidden>
   <h1>¿Quién juega con este móvil?</h1>
   <form id="formSitio" autocomplete="off">
     <div id="sitios" class="sitios"></div>
+    <div class="sitio presentar" id="sitioPresenta">
+      <label><input type="checkbox" id="presento"><span id="textoPresento">Presentar el programa</span></label>
+      <input type="text" id="nombrePresento" maxlength="14" placeholder="Nombre" aria-label="Nombre de quien presenta">
+      <small>Ve la solución, da paso a cada panel y dice si aciertan.</small>
+    </div>
     <details class="ajustes-mando">
       <summary>Ajustes del programa</summary>
       <fieldset><legend>Programa</legend>
@@ -39,7 +44,7 @@
         <label><input type="radio" name="programa" value="completo"> Completo, 10 paneles y final</label></fieldset>
       <fieldset><legend>Para resolver</legend>
         <label><input type="radio" name="modo" value="escribir" checked> Se escribe en el móvil</label>
-        <label><input type="radio" name="modo" value="voz"> En voz alta; juzga otro móvil</label></fieldset>
+        <label><input type="radio" name="modo" value="voz"> En voz alta; juzga quien presenta</label></fieldset>
       <fieldset><legend>Ritmo</legend>
         <label><input type="radio" name="ritmo" value="reloj" checked> 30 segundos por jugada</label>
         <label><input type="radio" name="ritmo" value="calma"> Sin prisa</label></fieldset>
@@ -51,16 +56,18 @@
 
 <!-- Mando. -->
 <main id="mando" class="cuerpo" hidden>
-  <header class="barra"><span id="progreso" class="progreso"></span><output id="reloj" class="indicador reloj" hidden></output><button type="button" id="cambiar">Atriles</button></header>
+  <header class="barra"><span id="progreso" class="progreso"></span><output id="relojLetra" class="indicador reloj" hidden></output><output id="reloj" class="indicador reloj" hidden></output><button type="button" id="cambiar">Atriles</button></header>
   <section id="marcadores" class="marcadores"></section>
   <p id="mensaje" class="mensaje" aria-live="polite"></p>
   <p id="linea" class="linea" hidden></p>
+  <!-- Chuleta de quien presenta. -->
+  <section id="chuleta" class="chuleta" hidden><span id="chuletaPista"></span><strong id="chuletaSolucion"></strong><span id="chuletaRespuesta"></span></section>
   <section id="zona" class="zona">
     <div id="pulsadores" class="pulsadores" hidden></div>
     <div id="acciones" class="acciones"></div>
     <div id="teclado" class="teclado"></div>
     <div id="tiro" class="tiro" hidden>
-      <p class="estado">Mira la tele: suelta cuando la marca blanca pase por el gajo que quieras.</p>
+      <p class="estado">Mantén pulsado para coger fuerza y mira la tele al soltar.</p>
       <div class="fuerza" aria-hidden="true"><i id="fuerza"></i></div>
       <button type="button" id="lanzar" class="lanzar">Mantén pulsado y suelta</button>
       <button type="button" id="volver" class="boton">Volver</button>
