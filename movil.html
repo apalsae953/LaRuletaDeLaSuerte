@@ -35,16 +35,16 @@
     <div class="sitio presentar" id="sitioPresenta">
       <label><input type="checkbox" id="presento"><span id="textoPresento">Presentar el programa</span></label>
       <input type="text" id="nombrePresento" maxlength="14" placeholder="Nombre" aria-label="Nombre de quien presenta">
-      <small>Ve la solución, da paso a cada panel y dice si aciertan.</small>
+      <small>Ve la solución, da paso a cada panel y dice si aciertan. Se resuelve siempre en voz alta.</small>
     </div>
     <details class="ajustes-mando">
       <summary>Ajustes del programa</summary>
       <fieldset><legend>Programa</legend>
         <label><input type="radio" name="programa" value="corto" checked> Corto, 6 paneles y final</label>
         <label><input type="radio" name="programa" value="completo"> Completo, 10 paneles y final</label></fieldset>
-      <fieldset><legend>Para resolver</legend>
+      <fieldset id="ajusteModo"><legend>Para resolver</legend>
         <label><input type="radio" name="modo" value="escribir" checked> Se escribe en el móvil</label>
-        <label><input type="radio" name="modo" value="voz"> En voz alta; juzga quien presenta</label></fieldset>
+        <label><input type="radio" name="modo" value="voz"> En voz alta; juzga otro móvil</label></fieldset>
       <fieldset><legend>Ritmo</legend>
         <label><input type="radio" name="ritmo" value="reloj" checked> 30 segundos por jugada</label>
         <label><input type="radio" name="ritmo" value="calma"> Sin prisa</label></fieldset>

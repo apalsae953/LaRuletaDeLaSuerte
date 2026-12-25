@@ -74,6 +74,8 @@
   $('nombrePresento').addEventListener('change', sentar);
   const elegidos = () => [0, 1, 2].filter((i) => $('sitio' + i).checked);
   function sentar() {
+    // Con el programa en marcha no se salta al mando hasta confirmar.
+    if (ultimo && ultimo.juego.enJuego) cambiando = true;
     const nombres = [0, 1, 2].map((i) => $('nombre' + i).value.trim());
     guardado(localStorage, 'rds.nombresMando', JSON.stringify(nombres));
     const nombrePresenta = $('nombrePresento').value.trim();
@@ -110,12 +112,28 @@
     const f = $('formSitio').elements;
     for (const k of ['programa', 'modo', 'ritmo']) f[k].value = sala.ajustes[k];
     document.querySelector('.ajustes-mando').hidden = juego.enJuego;
+    $('ajusteModo').hidden = !!sala.presenta;
     $('botonSentar').textContent = juego.enJuego ? (mios.length || presento ? 'Volver al juego' : 'Mirar sin jugar') : 'Empezar el programa';
     $('botonSentar').disabled = !juego.enJuego && !sala.atriles.some((a) => a.ocupado);
     $('ayudaSitio').textContent = juego.enJuego ? 'El atril que dejes lo seguirá la máquina.' : presento ? 'Marca también los atriles de quien no tenga móvil: los llevarás tú. Los libres los lleva la máquina.' : 'Marca uno o varios. Los que queden libres los lleva la máquina.';
   }
 
   // ---------- Mando ----------
+  // Tras pulsar, el teclado sale donde estaba el pulsador: los toques que sobran no cuentan.
+  let sobran = false;
+  let guardia = 0;
+  let topeGuardia = 0;
+  function ponerGuardia() {
+    guardia = performance.now() + 600;
+    topeGuardia = guardia + 1500;
+    $('mando').classList.add('guardia');
+    const quitar = () => { const queda = guardia - performance.now(); if (queda > 0) setTimeout(quitar, queda); else $('mando').classList.remove('guardia'); };
+    quitar();
+  }
+  $('mando').addEventListener('pointerdown', () => { if (performance.now() < guardia) guardia = Math.min(performance.now() + 400, topeGuardia); }, true);
+  $('mando').addEventListener('click', (e) => { if (performance.now() < guardia && !e.target.closest('#cambiar')) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // Mantener el dedo no abre el menú de copiar.
+  document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
   const teclas = new Map();
   for (const l of ALFABETO) {
     const b = document.createElement('button');
@@ -179,6 +197,7 @@
     });
 
     $('mensaje').textContent = !activo || mio || j.voz || j.mensaje.includes(j.jugadores[j.turno].nombre) ? j.mensaje : `Turno de ${j.jugadores[j.turno].nombre}. ${j.mensaje}`;
+    if (j.voz && mio && !j.acciones.length && !j.ocupado) $('mensaje').textContent = 'Di la solución en voz alta.';
     $('linea').hidden = !j.linea;
     $('linea').textContent = j.linea;
 
@@ -192,6 +211,8 @@
 
     // Pulsadores de la prueba de velocidad.
     const p = $('pulsadores');
+    if (!p.hidden && j.fase === 'escribiendo') sobran = true;
+    if (sobran && !j.ocupado) { sobran = false; if (j.fase === 'escribiendo') ponerGuardia(); }
     p.hidden = j.fase !== 'velocidad' || !ultimo.mios.length;
     p.textContent = '';
     if (!p.hidden) {
@@ -199,8 +220,9 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `pulsador ${COLORES[i]}`;
-        b.textContent = j.jugadores[i].bloqueado ? 'Ya has fallado' : ultimo.mios.length > 1 ? j.jugadores[i].nombre : 'Lo sé';
-        b.disabled = j.jugadores[i].bloqueado || j.ocupado;
+        // Liso: el color dice de quién es.
+        b.setAttribute('aria-label', `Pulsador de ${j.jugadores[i].nombre}`);
+        b.disabled = j.jugadores[i].bloqueado;
         b.addEventListener('pointerdown', () => { vibrar(40); enviar('pulsar', { atril: i }); });
         p.append(b);
       });

@@ -32,7 +32,8 @@
       const r = this.m.rondaActual;
       const visto = r.vuelta / r.orden.length;
       const parte = r.variante === 'palabra' ? visto * 0.45 : visto;
-      return parte > this.umbral(j) && this.m.azar() < 0.4;
+      // Tras fallar espera a ver más letras, para no acaparar el pulsador.
+      return parte > this.umbral(j) + r.fallos[j] * 0.15 && this.m.azar() < 0.4;
     }
     acierta() { return this.m.azar() < 0.9; }
 

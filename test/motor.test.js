@@ -137,8 +137,8 @@ test('crono: una letra por turno, 300 al resolver, y si se acaba abre el siguien
   let m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.letraCrono('S'); assert.equal(m.turno, 1); m.letraCrono('A'); assert.equal(m.turno, 2); resolver(m); assert.equal(m.jugadores[2].total, 300); assert.equal(m.salida, 2);
   m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.tiempoAgotado(); assert.equal(m.salida, 1); assert.equal(m.fase, 'finPanel');
 });
-test('velocidad: 100 al acertar; el que falla queda bloqueado; decreciente baja', () => {
-  let m = crear({ rondas: [{ tipo: 'velocidad', variante: 'normal' }] }); m.empezarVelocidad(); m.destaparSiguiente(); m.pulsar(1); m.resolver('mal'); assert.equal(m.pulsar(1), false);
+test('velocidad: 100 al acertar; quien falla puede volver a pulsar; decreciente baja', () => {
+  let m = crear({ rondas: [{ tipo: 'velocidad', variante: 'normal' }] }); m.empezarVelocidad(); m.destaparSiguiente(); m.pulsar(1); m.resolver('mal'); assert.equal(m.fase, 'velocidad'); for (let k = 0; k < 5; k++) { assert.equal(m.pulsar(1), true); m.resolver('mal'); }
   m.pulsar(2); assert.ok(m.resolver('La casa de Ana')); assert.equal(m.jugadores[2].total, 100); assert.equal(m.salida, 2);
   m = crear({ rondas: [{ tipo: 'velocidad', variante: 'decreciente' }] }); m.empezarVelocidad(); const v = m.rondaActual.valor; m.destaparSiguiente(); assert.equal(v, 2000); assert.ok(m.rondaActual.valor < 2000);
 });

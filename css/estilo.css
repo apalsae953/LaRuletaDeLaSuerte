@@ -29,6 +29,9 @@ body {
 }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
+/* Mantener el dedo en el juego no selecciona texto ni ofrece copiarlo. */
+button, .plato, .mando { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+input { user-select: text; -webkit-user-select: text; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 fieldset { border: 0; padding: 0; min-width: 0; }
 

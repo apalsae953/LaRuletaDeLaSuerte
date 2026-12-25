@@ -11,7 +11,7 @@
   const SEGUNDOS_CRONO = 120;
   // Tiempo propio de cada jugador en el crono y para decir la solución en voz alta.
   const SEGUNDOS_LETRA = { reloj: 10, calma: 20 };
-  const SEGUNDOS_VOZ = { reloj: 15, calma: 30 };
+  const SEGUNDOS_VOZ = { reloj: 20, calma: 40 };
   const euros = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
 
   const almacen = (() => { try { localStorage.setItem('rds.prueba', '1'); return localStorage; } catch { return null; } })();
@@ -355,7 +355,8 @@
       a.textContent = '';
       const linea = (clase, texto) => { const s = document.createElement('span'); s.className = clase; s.textContent = texto; a.append(s); };
       linea('nombre', j.nombre);
-      linea('marcador', enVelocidad && !j.maquina && !bloqueado ? 'Pulsa ' + TECLAS_PULSADOR[i] : euros(j.marcador));
+      // En velocidad el atril es el pulsador: sin marcador ni rótulos.
+      if (!enVelocidad) linea('marcador', euros(j.marcador));
       linea('total', 'Total ' + euros(j.total) + (j.coche ? ' y coche' : ''));
       const g = document.createElement('span');
       g.className = 'gajos';
@@ -668,13 +669,18 @@
     pintarPista();
     const lanzado = motor.jugadores.find((j) => j.maquina && !motor.rondaActual.bloqueados.includes(j.indice) && maquina.quierePulsar(j.indice));
     if (lanzado) { bucle = setTimeout(() => pulsar(lanzado.indice, true), 350); return; }
-    bucle = setTimeout(pasoVelocidad, palabra ? 900 : 1000);
+    // Antes de la última letra se deja un rato más para pulsar.
+    bucle = setTimeout(pasoVelocidad, palabra ? 900 : motor.ocultas().length === 1 ? 4000 : 1000);
   }
+  let pulsoPendiente = null; // quien pulsa mientras se anima algo no pierde el toque
+  let guardia = 0; // hasta cuándo se ignoran las teclas que sobran de aporrear el pulsador
+  let topeGuardia = 0;
   function pulsar(j, esMaquina = false) {
-    if (ocupado || !motor || motor.fase !== 'velocidad' || motor.jugadores[j].maquina !== esMaquina) return;
-    if (motor.rondaActual.bloqueados.includes(j)) return;
+    if (!motor || motor.fase !== 'velocidad' || motor.jugadores[j].maquina !== esMaquina) return;
+    if (motor.rondaActual.bloqueados.includes(j) || !motor.ocultas().length) return;
+    if (ocupado) { if (!esMaquina && pulsoPendiente === null) pulsoPendiente = j; return; }
     RDS.sonido.tocar('pulsador');
-    actuar(() => { motor.pulsar(j); prepararEscritura(); });
+    actuar(() => { motor.pulsar(j); prepararEscritura(); }).then(() => { guardia = performance.now() + 600; topeGuardia = guardia + 1500; });
   }
 
   // ---------- Resolver ----------
@@ -751,7 +757,7 @@
     }
     else if (f === 'finalReloj') reloj.usar('final', m.final.segundos, agotar);
     else if (f === 'escribiendo' && !m.actual.maquina && ajustes.modo === 'escribir') {
-      const segundos = Math.round(8 + huecos().length * (ajustes.ritmo === 'calma' ? 3 : 1.5));
+      const segundos = Math.round(ajustes.ritmo === 'calma' ? 25 + huecos().length * 3 : 15 + huecos().length * 1.5);
       reloj.usar('escribir', segundos, () => cerrarResolucion(false));
     } else if (f === 'escribiendo' && !m.actual.maquina) {
       // En voz alta decide quien juzga; al llegar a cero solo se avisa.
@@ -766,7 +772,13 @@
     if (f === 'crono' && !m.actual.maquina) relojLetra.usar(`letra${m.ronda}-${m.turno}-${!!m.rondaActual.ultima}`, SEGUNDOS_LETRA[ajustes.ritmo], () => actuar(() => m.sinLetra()));
     else relojLetra.quitar();
     pintarPista();
-    if (f === 'velocidad') { bucle = setTimeout(pasoVelocidad, 700); return; }
+    const pendiente = pulsoPendiente;
+    pulsoPendiente = null;
+    if (f === 'velocidad') {
+      if (pendiente !== null) bucle = setTimeout(() => pulsar(pendiente), 0);
+      else bucle = setTimeout(pasoVelocidad, 700);
+      return;
+    }
     if (f === 'empiezo') {
       if (m.candidatos.every((i) => m.jugadores[i].maquina)) automata = setTimeout(() => actuar(() => m.usarEmpiezo(m.candidatos[0])), 1200);
       return;
@@ -800,8 +812,10 @@
   // ---------- Teclado físico ----------
   document.addEventListener('keydown', (e) => {
     if (!motor || tiro || $('reglas').open || e.ctrlKey || e.altKey || e.metaKey || $('plato').hidden) return;
+    if (performance.now() < guardia) { guardia = Math.min(performance.now() + 400, topeGuardia); return; }
+    if (e.repeat) return;
     const t = e.key.toUpperCase();
-    if (motor.fase === 'velocidad' && !ocupado) {
+    if (motor.fase === 'velocidad') {
       const j = TECLAS_PULSADOR.indexOf(t);
       if (j >= 0) pulsar(j);
       return;
@@ -856,6 +870,14 @@
     empezar(jugadores, nuevos) { ajustes = nuevos; detenerTodo(); cerrarTiro(); empezar(jugadores); },
     // Se comprueba el texto por si el botón ya no es el que se veía en el móvil.
     accion(i, texto) { const b = $('acciones').querySelectorAll('button:not(.secreto)')[i]; if (b && !ocupado && !tiro && !b.disabled && b.firstChild.textContent === texto) b.click(); },
+    // Se puede pasar a viva voz (o volver a escribir) con el programa en marcha.
+    modo(nuevo) {
+      if (ajustes.modo === nuevo) return;
+      ajustes.modo = nuevo;
+      if (!motor) return;
+      if (motor.fase === 'escribiendo') prepararEscritura();
+      if (!ocupado) pintar();
+    },
     letra(l) { if (teclas.has(l) && !tiro) letra(l); },
     pulsar(j) { pulsar(j); },
     gajo(tipo) { if (motor && !ocupado && !tiro && motor.usables().includes(tipo)) actuar(() => motor.usarGajo(tipo)); },

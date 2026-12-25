@@ -167,6 +167,8 @@
       else if (r.variante === 'triple') f = { ...r.lote[r.parte], categoria: `Canción ${r.parte + 1} de 3` };
       else f = this.frases.pedir({ palabra: 'palabra', decreciente: 'celebre' }[r.variante] || 'velocidad');
       this.ponerPanel(f);
+      // Solo quedan fuera quienes no juegan un desempate; fallar no quita el pulsador.
+      r.fallos = this.jugadores.map(() => 0);
       r.bloqueados = this.jugadores.map((j) => j.indice).filter((i) => !r.participantes.includes(i));
       r.valor = r.variante === 'decreciente' ? INICIO_DECRECIENTE : PREMIO_VELOCIDAD;
       const orden = this.panel.celdas.map((c, i) => [c, i]).filter(([c]) => c.tipo === 'letra').map(([, i]) => i);
@@ -195,7 +197,7 @@
       return indice;
     }
     pulsar(j) {
-      if (this.fase !== 'velocidad' || this.rondaActual.bloqueados.includes(j)) return false;
+      if (this.fase !== 'velocidad' || this.rondaActual.bloqueados.includes(j) || !this.ocultas().length) return false;
       this.turno = j;
       this.emitir('pulsador', { jugador: j });
       this.iniciarResolucion();
@@ -625,9 +627,8 @@
       if (r.tipo === 'velocidad') {
         if (acierto) this.resuelveVelocidad();
         else {
-          r.bloqueados.push(this.turno);
-          if (r.bloqueados.length >= this.jugadores.length) this.nadieResuelve();
-          else this.aviso(`${this.actual.nombre} falla y queda fuera de este panel.`);
+          r.fallos[this.turno]++;
+          this.aviso(`${this.actual.nombre} falla. Siguen las letras: puede volver a pulsar cualquiera.`);
         }
         return acierto;
       }

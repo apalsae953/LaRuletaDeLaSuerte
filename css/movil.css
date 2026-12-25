@@ -51,3 +51,6 @@
 .chuleta { background: #fff; color: var(--tinta); border-radius: 12px; padding: 10px 14px; display: grid; gap: 4px; text-align: center; font-size: 0.95rem; }
 .chuleta strong { font: 900 1.7rem/1.1 var(--letras); overflow-wrap: anywhere; }
 .chuleta span:empty { display: none; }
+
+/* Un instante tras pulsar no se admiten toques. */
+.guardia .teclado, .guardia .acciones { opacity: 0.4; }

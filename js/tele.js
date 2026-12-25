@@ -92,6 +92,7 @@
       case 'sentar': return sentar(de, m, datos);
       case 'ajustes':
         for (const [k, valores] of Object.entries({ programa: ['corto', 'completo'], modo: ['escribir', 'voz'], ritmo: ['reloj', 'calma'] })) if (valores.includes(datos[k])) ajustes[k] = datos[k];
+        if (presentador()) ajustes.modo = 'voz';
         return cambio();
       case 'empezar': return e.enJuego ? undefined : empezar();
       case 'accion': {
@@ -118,8 +119,8 @@
     m.nombre = String(nombrePresenta || '').trim().slice(0, 14);
     // Solo presenta una persona: la última que lo pide.
     if (m.presenta) moviles.forEach((otro, k) => { if (k !== id) otro.presenta = false; });
-    // Con presentador lo natural es resolver en voz alta; se puede cambiar en los ajustes.
-    if (!!presentador() !== antesPresentaba && !app.estado().enJuego) ajustes.modo = m.presenta ? 'voz' : 'escribir';
+    // Al dejar de presentar se vuelve a escribir.
+    if (antesPresentaba && !presentador()) fijarModo('escribir');
     if (app.estado().enJuego) {
       m.atriles.forEach((i) => app.relevo(i, { nombre: nombres[i], maquina: false }));
       // El atril que se queda sin nadie lo sigue la máquina.
@@ -127,9 +128,16 @@
     }
     cambio();
   }
+  // Con presentador siempre se resuelve en voz alta, también si llega a mitad de programa.
+  function fijarModo(modo) {
+    if (ajustes.modo === modo) return;
+    ajustes.modo = modo;
+    if (app.estado().enJuego) app.modo(modo);
+  }
   function empezar() {
     const hay = sentados();
     if (!hay.length) return;
+    if (presentador()) ajustes.modo = 'voz';
     $('sala').hidden = true;
     app.empezar([0, 1, 2].map((i) => ({ nombre: nombres[i] || POR_DEFECTO[i], maquina: !hay.includes(i) })), { ...ajustes });
   }
@@ -161,6 +169,7 @@
   function difundir() {
     pendiente = false;
     if (!enlace) return;
+    if (presentador()) fijarModo('voz');
     const e = app.estado();
     if (!e.enJuego) { if (!$('portada').hidden) { $('portada').hidden = true; } $('sala').hidden = false; }
     pintarSala();
