@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "ruleta", "runtimeExecutable": "node", "runtimeArgs": ["servidor.js", "--local"], "port": 8123 }
+  ]
+}

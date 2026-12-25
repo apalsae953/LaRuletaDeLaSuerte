@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1266">
+<title>La ruleta de la suerte en familia</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23fbc403'/%3E%3Cpath d='M16 16V1A15 15 0 0 1 29 8.5zM16 16l13 7.5A15 15 0 0 1 16 31zM16 16L3 23.5a15 15 0 0 1 0-15z' fill='%23de1f26'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23241a78'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+
+<main id="portada" class="portada">
+  <h1 class="titulo" aria-label="La ruleta de la suerte"></h1>
+  <form id="formulario" autocomplete="off">
+    <fieldset class="concursantes">
+      <legend>¿Quién juega hoy?</legend>
+      <div class="concursante azul"><input id="nombre0" maxlength="14" aria-label="Nombre del atril azul" placeholder="Atril azul"><label><input type="checkbox" id="maquina0"> Lo lleva la máquina</label></div>
+      <div class="concursante rojo"><input id="nombre1" maxlength="14" aria-label="Nombre del atril rojo" placeholder="Atril rojo"><label><input type="checkbox" id="maquina1"> Lo lleva la máquina</label></div>
+      <div class="concursante amarillo"><input id="nombre2" maxlength="14" aria-label="Nombre del atril amarillo" placeholder="Atril amarillo"><label><input type="checkbox" id="maquina2"> Lo lleva la máquina</label></div>
+    </fieldset>
+    <div class="ajustes">
+      <fieldset><legend>Programa</legend>
+        <label><input type="radio" name="programa" value="corto" checked> Corto, 6 paneles y final</label>
+        <label><input type="radio" name="programa" value="completo"> Completo, 10 paneles y final</label></fieldset>
+      <fieldset><legend>Para resolver</legend>
+        <label><input type="radio" name="modo" value="escribir" checked> Se escribe en el panel</label>
+        <label><input type="radio" name="modo" value="voz"> En voz alta, con un presentador</label></fieldset>
+      <fieldset><legend>Ritmo</legend>
+        <label><input type="radio" name="ritmo" value="reloj" checked> 30 segundos por jugada</label>
+        <label><input type="radio" name="ritmo" value="calma"> Sin prisa</label></fieldset>
+    </div>
+    <div class="arranque">
+      <button class="boton principal" type="submit">Empezar el programa</button>
+      <button class="boton" type="button" id="botonTele">Jugar en la tele</button>
+      <button class="boton" type="button" data-reglas>Cómo se juega</button>
+    </div>
+    <p id="estadoFrases" class="estado" role="status">Buscando frases nuevas en internet...</p>
+  </form>
+</main>
+
+<!-- Sala de espera de la tele: los móviles entran con el código. -->
+<main id="sala" class="sala" hidden>
+  <div class="entrada">
+    <svg id="qr" class="qr" role="img" aria-label="Código para entrar con el móvil"></svg>
+    <div>
+      <h1>Coged los móviles</h1>
+      <p>Apuntad con la cámara al código. También se puede escribir esta dirección en el navegador:</p>
+      <p id="direccion" class="direccion"></p>
+      <p class="estado">Tele y móviles, en la misma wifi. Los atriles libres los lleva la máquina.</p>
+    </div>
+  </div>
+  <div class="asientos" id="asientos"></div>
+  <p id="avisoSala" class="mensaje" role="status"></p>
+  <button type="button" class="boton" id="salirSala">Jugar solo en esta pantalla</button>
+</main>
+
+<main id="plato" class="plato" hidden>
+  <header class="barra">
+    <span id="progreso" class="progreso"></span>
+    <button type="button" data-reglas>Reglas</button>
+    <button type="button" id="botonSonido" aria-pressed="true">Sonido</button>
+    <button type="button" id="botonSalir">Salir</button>
+  </header>
+  <section id="panel" class="panel" aria-label="Panel"></section>
+  <div class="pista"><div><span id="categoria" class="categoria"></span><strong id="textoPista"></strong></div><output id="valor" class="indicador" hidden></output><output id="indicador" class="indicador reloj" hidden></output></div>
+  <section class="mandos" id="mandos">
+    <p id="mensaje" class="mensaje" aria-live="polite"></p>
+    <div id="acciones" class="acciones"></div>
+    <div id="teclado" class="teclado"></div>
+  </section>
+  <section class="foso" id="foso">
+    <div class="ventana"><div class="disco" id="disco"><svg id="ruleta" class="ruleta"></svg>
+      <i class="flecha azul"></i><i class="flecha rojo"></i><i class="flecha amarillo"></i></div></div>
+  </section>
+  <section class="atriles" id="atriles"></section>
+  <section class="lanzador" id="lanzador" hidden>
+    <p id="lanzTexto" class="mensaje" aria-live="polite"></p>
+    <div class="fuerza" aria-hidden="true"><i id="fuerza"></i></div>
+    <button type="button" id="botonLanzar" class="boton principal">Mantén pulsado y suelta</button>
+    <button type="button" id="botonVolver" class="boton">Volver</button>
+  </section>
+</main>
+
+<dialog id="sinServidor" class="reglas">
+  <form method="dialog"><button class="boton">Cerrar</button></form>
+  <h2>Jugar en la tele</h2>
+  <p>La tele y los móviles se hablan a través de este ordenador, así que hay que abrir el juego de otra manera:</p>
+  <ol>
+    <li>En la carpeta del juego, haz doble clic en «Jugar en la tele».</li>
+    <li>Si Windows pregunta, permite el acceso en redes privadas. El wifi de casa tiene que estar marcado como red privada en los ajustes de Windows.</li>
+    <li>Pasa la pantalla a la tele por cable, o abre en su navegador la dirección que aparece en la ventana.</li>
+    <li>Escanead el código con los móviles.</li>
+  </ol>
+</dialog>
+
+<dialog id="reglas" class="reglas">
+  <form method="dialog"><button class="boton" autofocus>Cerrar</button></form>
+  <h2>Cómo se juega</h2>
+  <p>Tres atriles, un panel de 52 casillas y una ruleta de 24 gajos. Gana quien más dinero acumule, y ese juega la ruleta final.</p>
+  <h3>En tu turno</h3>
+  <ul>
+    <li><b>Tirar.</b> Mantén pulsado para coger fuerza: la marca blanca recorre la ruleta. Suelta sobre el gajo que quieras y caerá ahí o muy cerca. Tu flecha marca la cifra. Di una consonante: cobras esa cifra por cada vez que esté y sigues jugando.</li>
+    <li><b>Comprar vocal.</b> Cuesta 50 €, esté las veces que esté.</li>
+    <li><b>Resolver.</b> Solo quien resuelve conserva el dinero de ese panel. Los demás lo pierden.</li>
+    <li>Si la letra no está, ya se dijo o fallas al resolver, el turno pasa al siguiente.</li>
+  </ul>
+  <h3>Gajos de la ruleta</h3>
+  <ul id="listaGajos" class="lista-gajos"></ul>
+  <p>En los gajos sin cifra se dice consonante, pero no se cobra. Si aciertas, levantas el gajo y queda en tu atril. Cuando puedas usarlo, se iluminará: púlsalo.</p>
+  <h3>Paneles</h3>
+  <ul>
+    <li><b>Prueba de velocidad.</b> Las letras salen solas. Pulsa tu atril (o las teclas Q, B y P) y resuelve por 100 €. Quien gana abre el siguiente panel.</li>
+    <li><b>Panel de la palabra.</b> Una sola palabra y cada letra se asoma un instante.</li>
+    <li><b>Decreciente.</b> Empieza en 2.000 € y baja con cada letra.</li>
+    <li><b>Triple y enigmática.</b> Tres paneles seguidos. En la triple, ganar los tres duplica el premio. En la enigmática, adivinar qué esconden da 300 € más.</li>
+    <li><b>Letra oculta.</b> Quien diga la letra secreta y resuelva gana el supercomodín, que vale como comodín, doble letra o ayuda final.</li>
+    <li><b>Crono.</b> Dos minutos, una letra por turno y sin ruleta. Resolverlo vale 300 €.</li>
+    <li><b>Con pregunta.</b> Tras resolver, acertar la respuesta da 200 € más.</li>
+    <li><b>Con bote.</b> Empieza en 1.000 € y crece con cada tirada. Hay que caer en su gajo, acertar consonante y resolver.</li>
+  </ul>
+  <h3>Ruleta final</h3>
+  <p>Gira la ruleta de los sobres y apunta al gajo dorado: es el bote, el coche. Los demás esconden de 1.000 a 8.000 €. Se dan R, S, F, Y y O; eliges tres consonantes y una vocal, y tienes 10 segundos. El reloj se detiene mientras escribes.</p>
+  <p class="creditos">Refranes y citas: Wikiquote en español (CC BY-SA). Películas y canciones: Wikidata. Juego casero, sin relación con la cadena ni la productora del programa.</p>
+</dialog>
+
+<script src="js/panel.js"></script>
+<script src="js/frases-base.js"></script>
+<script src="js/generador.js"></script>
+<script src="js/frases.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/maquina.js"></script>
+<script src="js/sonido.js"></script>
+<script src="js/ruleta.js"></script>
+<script src="js/app.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/enlace.js"></script>
+<script src="js/tele.js"></script>
+</body>
+</html>
