@@ -3,6 +3,7 @@
   const RDS = (raiz.RDS = raiz.RDS || {});
   const NS = 'http://www.w3.org/2000/svg';
   const R = 600;
+  const FONDO_LETRAS = 345; // lo que ocupa hacia dentro la palabra más larga
   const COLOR_CIFRAS = [['#16973c', '#fff'], ['#de1f26', '#fff'], ['#7d2b93', '#fff'], ['#1263c6', '#fff'], ['#fbc403', '#1a1130']];
   const ASPECTO = {
     quiebra: ['#0a0a0c', '#fff', ['QUIEBRA']], pierde: ['#fff', '#0a0a0c', ['PIERDE', 'TURNO']], doy: ['#8fdcff', '#d0107e', ['SE LO', 'DOY']],
@@ -10,10 +11,14 @@
     doble: ['#74c92f', '#fff', ['DOBLE', 'LETRA']], robo: ['#cf0f1d', '#fff', ['ME LO', 'QUEDO']], vocales: ['#f2521b', '#fff', ['TODAS LAS', 'VOCALES']],
     empiezo: ['#0c1d4d', '#ffd91f', ['EMPIEZO', 'YO']], gran1: ['#1a76c4', '#fff', ['GRAN']], gran2: ['#0f9ea0', '#fff', ['PREMIO']],
     expres: ['#e3131f', '#fff', ['EXPRÉS']], bote: ['url(#degBote)', '#1a1130', ['BOTE']],
-    x2: ['#16973c', '#fff', ['X2']], cero: ['#23306e', '#fff', ['0€']], medio: ['#de1f26', '#fff', ['1/2']],
+    x2: ['#16973c', '#fff', ['X2']], cero: ['#23306e', '#fff', ['0€']], medio: ['#de1f26', '#fff', ['1/2']], mil: ['#e3131f', '#fff', ['1000€']],
   };
+  // Gajos partidos en tres.
+  const PARTIDOS = { triple: ['x2', 'cero', 'medio'], mil: ['quiebra', 'mil', 'quiebra'] };
   // Ángulo de la flecha de cada atril, medido desde arriba en sentido horario.
   const FLECHAS = [210, 180, 150];
+  const MINIMO = 180; // recorrido mínimo de un tiro, en grados
+  const TOPE = 2.2; // hasta cuántas veces el error puede desviarse un tiro
 
   function crear(etiqueta, atributos, padre) {
     const e = document.createElementNS(NS, etiqueta);
@@ -34,18 +39,21 @@
       const [x2, y2] = polar(centro + ancho / 2, R);
       crear('path', { d: `M0 0L${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}Z`, fill: fondo, stroke: '#f4e6b0', 'stroke-width': 2.5 }, padre);
       const g = crear('g', { transform: `rotate(${centro})`, fill: tinta }, padre);
-      const corto = lineas.length === 1 && lineas[0].length <= 4;
-      const estrecho = ancho < 10;
-      const paso = estrecho ? 46 : corto ? 47 : lineas.length > 1 ? 25 : 28;
-      const cuerpo = estrecho ? 40 : corto ? 56 : lineas.length > 1 ? 32 : 40;
       // Las letras se apilan hacia el borde y se leen desde los atriles, como en el programa.
+      // El tamaño sale de la palabra más larga, para que cada gajo quede lleno.
+      const largo = Math.max(1, ...lineas.map((l) => l.length));
+      const paso = Math.min(ancho < 10 ? 62 : lineas.length > 1 ? 60 : 80, FONDO_LETRAS / largo);
       lineas.forEach((linea, col) => {
-        const x = lineas.length === 1 ? 0 : col === 0 ? 27 : -27;
-        [...linea].forEach((c, i) => {
-          const r = R - 40 - (linea.length - 1 - i) * paso;
-          const t = crear('text', { x: 0, y: 0, transform: `translate(${x} ${-r}) rotate(180)`, 'font-size': cuerpo, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g);
-          t.textContent = c;
-        });
+        const lado = lineas.length === 1 ? 0 : (col === 0 ? 1 : -1) * ancho * 0.23;
+        // Crecen hacia fuera, igual que el gajo, y todas las palabras acaban en el borde.
+        let r = R - 18;
+        for (let i = linea.length - 1, k = 0; i >= 0; i--, k++) {
+          const alto = paso * (1.16 - (0.32 * k) / Math.max(1, largo - 1));
+          const [x, y] = polar(lado, r - alto / 2);
+          const cabe = (((ancho * Math.PI) / 180) * (r - alto / 2)) / lineas.length / 0.8;
+          crear('text', { transform: `translate(${x} ${y}) rotate(${180 + lado})`, 'font-size': Math.min(alto * 1.24, cabe), 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g).textContent = linea[i];
+          r -= alto;
+        }
       });
     }
     base() {
@@ -62,7 +70,7 @@
     remate(n) {
       // Pivotes del borde y buje central.
       for (let i = 0; i < n; i++) { const [x, y] = polar((i + 0.5) * (360 / n), R - 6); crear('circle', { cx: x, cy: y, r: 6, fill: '#fff6d2', stroke: '#8a6200', 'stroke-width': 1.5 }, this.svg); }
-      crear('circle', { r: 190, fill: '#241a78', stroke: '#d9a521', 'stroke-width': 10 }, this.svg);
+      crear('circle', { r: 165, fill: '#241a78', stroke: '#d9a521', 'stroke-width': 10 }, this.svg);
       this.pasos = n;
     }
     dibujar(huecos) {
@@ -73,11 +81,10 @@
         const color = h.base.tipo === 'cifra' ? COLOR_CIFRAS[cifra++ % COLOR_CIFRAS.length] : null;
         const g = h.encima || h.base;
         if (g.tipo === 'cifra') this.gajo(centro, 15, color[0], color[1], [g.valor + '€'], this.svg);
-        else if (g.tipo === 'triple') ['x2', 'cero', 'medio'].forEach((t, k) => this.gajo(centro + (k - 1) * 5, 5, ...ASPECTO[t], this.svg));
+        else if (PARTIDOS[g.tipo]) PARTIDOS[g.tipo].forEach((t, k) => this.gajo(centro + (k - 1) * 5, 5, ...ASPECTO[t], this.svg));
         else {
-          // Los premios llevan escrito lo que valen.
-          const [fondo, tinta, lineas] = ASPECTO[g.tipo === 'gran' ? 'gran' + g.mitad : g.tipo];
-          this.gajo(centro, 15, fondo, tinta, g.valor ? [...lineas, g.valor + '€'] : lineas, this.svg);
+          // Lo que valen los premios va en el reverso: no se sabe hasta levantarlos.
+          this.gajo(centro, 15, ...ASPECTO[g.tipo === 'gran' ? 'gran' + g.mitad : g.tipo], this.svg);
         }
       });
       this.remate(24);
@@ -100,15 +107,16 @@
     poner(a) { this.angulo = a; this.svg.style.transform = `rotate(${a}deg)`; }
 
     // ---------- Tiro ----------
-    // La fuerza (de 0 a 1) alarga el recorrido hasta una vuelta más, así que decide dónde cae.
-    recorrido(fuerza, vueltas = 2) { return 360 * (vueltas + fuerza); }
+    // Como en el programa, hay que dar al menos media vuelta: ni el tiro más flojo, con la peor
+    // suerte, cae en los gajos de al lado. La fuerza (de 0 a 1) añade hasta una vuelta más.
+    recorrido(fuerza, error) { return MINIMO + TOPE * error + 1 + 360 * fuerza; }
 
     // Del tiro sale el gajo: la fuerza orienta, pero manda la suerte.
     calcular({ fuerza, jugador, total = 24, error, azar = Math.random }) {
       const ancho = 360 / total;
       const normal = Math.sqrt(-2 * Math.log(1 - azar())) * Math.cos(2 * Math.PI * azar());
-      const desvio = Math.max(-2.2, Math.min(2.2, normal)) * error;
-      const meta = this.angulo + this.recorrido(fuerza) + desvio;
+      const desvio = Math.max(-TOPE, Math.min(TOPE, normal)) * error;
+      const meta = this.angulo + this.recorrido(fuerza, error) + desvio;
       const local = (((FLECHAS[jugador] - meta) % 360) + 360) % 360;
       const indice = Math.round(local / ancho) % total;
       // Distancia al centro del gajo. Nunca se para justo en una raya.
@@ -117,7 +125,7 @@
       let ajuste = 0;
       for (const l of limites) if (Math.abs(resto - l) < 0.7) ajuste = (resto >= l ? l + 0.7 : l - 0.7) - resto;
       resto += ajuste;
-      return { indice, sub: resto < -2.5 ? 0 : resto > 2.5 ? 2 : 1, giro: this.recorrido(fuerza) + desvio - ajuste };
+      return { indice, sub: resto < -2.5 ? 0 : resto > 2.5 ? 2 : 1, giro: this.recorrido(fuerza, error) + desvio - ajuste };
     }
 
     // Gira en sentido horario los grados pedidos, frenando poco a poco.
@@ -126,7 +134,7 @@
       const desde = this.angulo;
       const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const tramo = suave ? giro % 360 : giro;
-      const dura = suave ? 700 : 2600 + giro * 2.4;
+      const dura = suave ? 700 : 2900 + giro * 3.4;
       return new Promise((listo) => {
         const inicio = performance.now();
         let marca = Math.floor(desde / ancho);
@@ -150,5 +158,5 @@
   // Mientras se mantiene pulsado, la fuerza sube y baja sin parar.
   function onda(ms, periodo) { const u = (ms / periodo) % 2; return u <= 1 ? u : 2 - u; }
 
-  Object.assign(RDS, { Ruleta, ASPECTO, onda });
+  Object.assign(RDS, { Ruleta, ASPECTO, FLECHAS, onda });
 })(typeof window !== 'undefined' ? window : globalThis);

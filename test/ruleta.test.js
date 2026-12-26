@@ -20,6 +20,15 @@ test('el gajo calculado es el que queda bajo la flecha', () => {
     }
   }
 });
+test('todo tiro da al menos media vuelta y nunca cae al lado por flojo', () => {
+  let corto = Infinity; let largo = 0;
+  for (const total of [24, 13]) for (let k = 0; k < 60000; k++) {
+    const { giro } = crear(Math.random() * 360).calcular({ fuerza: k % 2 ? 0 : Math.random(), jugador: k % 3, total, error: 45 });
+    corto = Math.min(corto, giro); largo = Math.max(largo, giro);
+  }
+  console.log(`recorrido: de ${corto.toFixed(0)} a ${largo.toFixed(0)} grados`);
+  assert.ok(corto >= 180, 'no llega a media vuelta: ' + corto);
+});
 test('sin apuntar salen todos los gajos por igual', () => {
   const cuenta = new Array(24).fill(0); const r = crear(37);
   for (let k = 0; k < 48000; k++) cuenta[r.calcular({ fuerza: Math.random(), jugador: 1, error: 11 }).indice]++;
@@ -30,7 +39,7 @@ test('ni con la fuerza perfecta se asegura el gajo', () => {
     let dentro = 0; const n = 40000; const ancho = 360 / total;
     for (let k = 0; k < n; k++) {
       const r = crear(Math.random() * 360); const meta = k % total; const jugador = k % 3;
-      const ideal = ((((FLECHAS[jugador] - meta * ancho - r.angulo) % 360) + 360) % 360) / 360;
+      const ideal = ((((FLECHAS[jugador] - meta * ancho - r.angulo - r.recorrido(0, error)) % 360) + 360) % 360) / 360;
       if (r.calcular({ fuerza: ideal, jugador, total, error }).indice === meta) dentro++;
     }
     return dentro / n;

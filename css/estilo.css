@@ -20,6 +20,8 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
+/* La ruleta es más ancha que el móvil: el recorte va en el cuerpo para que no ensanche la página. */
+html { overflow-x: hidden; }
 body.en-plato { overflow: hidden; }
 body {
   background: radial-gradient(120% 70% at 50% 0, var(--estudio), var(--noche) 75%) fixed;
@@ -138,20 +140,20 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 .teclado.vocales .tecla.vocal:not(:disabled) { box-shadow: 0 0 0 3px #fff; }
 
 /* La ruleta asoma por debajo; al girar, la ventana crece hacia arriba. */
-.foso { position: relative; height: var(--alto); --alto: min(calc(var(--w) * 0.215), calc(var(--dvh) * 16)); }
+.foso { position: relative; height: var(--alto); --disco: calc(var(--w) * 1.364); --alto: min(calc(var(--w) * 0.24), calc(var(--dvh) * 19)); }
 .ventana {
   position: absolute; left: 50%; bottom: 0; width: 100vw; max-width: calc(var(--w) * 1.33); transform: translateX(-50%); height: calc(var(--w) * 0.62);
   clip-path: inset(calc(100% - var(--alto)) 0 -20px 0); transition: clip-path 0.4s; pointer-events: none;
 }
 /* El disco lleva la ruleta y las flechas de los atriles; se mueve y se escala en bloque. */
 .disco {
-  position: absolute; left: 50%; bottom: calc(var(--w) * 0.028); width: calc(var(--w) * 1.364); height: calc(var(--w) * 1.364); margin-left: calc(var(--w) * -0.682);
+  position: absolute; left: 50%; bottom: calc(var(--disco) * 0.0205); width: var(--disco); height: var(--disco); margin-left: calc(var(--disco) * -0.5);
   transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
 }
-.ruleta { display: block; width: 100%; height: 100%; will-change: transform; font-family: var(--letras); font-weight: 900; }
+.ruleta { display: block; width: 100%; height: 100%; will-change: transform; font-family: 'Sofia Sans', system-ui, sans-serif; font-weight: 800; }
 .flecha {
-  position: absolute; left: 50%; top: 50%; width: calc(var(--w) * 0.04); height: calc(var(--w) * 0.05); margin: calc(var(--w) * -0.025) calc(var(--w) * -0.02);
-  background: var(--c); clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0.55; transform: rotate(var(--giro)) translateY(calc(var(--w) * 0.71));
+  position: absolute; left: 50%; top: 50%; width: calc(var(--disco) * 0.03); height: calc(var(--disco) * 0.036); margin: calc(var(--disco) * -0.018) calc(var(--disco) * -0.015);
+  background: var(--c); clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0.55; transform: rotate(var(--giro)) translateY(calc(var(--disco) * 0.5205));
 }
 .flecha.azul { --giro: 30deg; } .flecha.rojo { --giro: 0deg; } .flecha.amarillo { --giro: -30deg; }
 .flecha.activa { opacity: 1; filter: drop-shadow(0 0 6px #fff); }
@@ -161,9 +163,9 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 .plato.lanzando .foso { z-index: 8; }
 .plato.lanzando .foso::before { opacity: 1; visibility: visible; }
 .plato.lanzando .ventana { clip-path: inset(-200vh -100vw); }
-.plato.lanzando .disco { transform: translate(var(--dx), var(--dy)) scale(var(--escala)); pointer-events: auto; cursor: grab; touch-action: none; }
+.plato.lanzando .disco { transform: translate(var(--dx), var(--dy)) rotate(var(--ladeo, 0deg)) scale(var(--escala)); pointer-events: auto; cursor: grab; touch-action: none; }
 .plato.lanzando .flecha:not(.activa) { opacity: 0.25; }
-.plato.lanzando .flecha.activa { width: calc(var(--w) * 0.06); height: calc(var(--w) * 0.07); margin: calc(var(--w) * -0.035) calc(var(--w) * -0.03); transform: rotate(var(--giro)) translateY(calc(var(--w) * 0.722)); }
+.plato.lanzando .flecha.activa { width: calc(var(--disco) * 0.044); height: calc(var(--disco) * 0.051); margin: calc(var(--disco) * -0.0255) calc(var(--disco) * -0.022); transform: rotate(var(--giro)) translateY(calc(var(--disco) * 0.529)); }
 .lanzador { position: fixed; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 16px; }
 .lanzador .mensaje { font-size: clamp(1rem, calc(var(--dvh) * 2.6), 1.6rem); max-width: 34ch; }
 .lanzador .boton { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -172,7 +174,9 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 .fuerza { width: min(100%, 340px); height: 16px; border-radius: 8px; background: #0d0738; overflow: hidden; border: 2px solid #ffffff55; }
 .fuerza i { display: block; height: 100%; background: linear-gradient(90deg, #2fd05a, var(--oro) 55%, var(--rojo)); transform-origin: 0 50%; transform: scaleX(0); }
 .lanzador.resultado .mensaje { font: 900 clamp(2.4rem, calc(var(--dvh) * 8), 5rem)/1 var(--letras); color: var(--oro); }
-.lanzador.resultado .fuerza { visibility: hidden; }
+.lanzador.resultado .fuerza { display: none; }
+/* El primer plano del gajo no pisa el rótulo. */
+.lanzador.resultado { background: #140c4a; }
 
 .atriles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: end; position: relative; z-index: 3; --alto-atril: 6.125rem; }
 .atril {
@@ -225,14 +229,23 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
   .atril .ficha { padding: 1px 4px; font-size: 0.85rem; }
   .atril .ficha.usable { padding: 4px 8px; font-size: 1rem; }
 }
+/* Pantallas anchas: el disco es menor para que asome más gajo. */
+@media (min-aspect-ratio: 1/1) and (min-height: 481px) {
+  .foso { --disco: calc(var(--w) * 0.92); }
+}
+/* Con ratón, el abecedario cabe en una fila y la ruleta gana ese sitio. */
+@media (min-width: 1000px) and (min-height: 600px) and (pointer: fine) {
+  html:not(.tele) .teclado { grid-template-columns: repeat(27, 1fr); width: 100%; }
+  html:not(.tele) .foso { --alto: calc(var(--dvh) * 26); }
+}
 /* Móvil en vertical: sobra alto, así que la ruleta enseña más. */
 @media (max-aspect-ratio: 3/4) {
-  .foso { --alto: min(calc(var(--w) * 0.32), calc(var(--dvh) * 20)); }
+  .foso { --alto: min(calc(var(--w) * 0.4), calc(var(--dvh) * 19.4)); }
   .casilla { height: calc(var(--t) * 1.45); font-size: calc(var(--t) * 1.3); }
 }
 /* Móvil pequeño en vertical: se aprieta todo un poco para que quepa el teclado. */
 @media (max-aspect-ratio: 3/4) and (max-height: 690px) {
-  .foso { --alto: min(calc(var(--w) * 0.32), calc(var(--dvh) * 13)); }
+  .foso { --alto: min(calc(var(--w) * 0.32), calc(var(--dvh) * 12.3)); }
   .casilla { height: calc(var(--t) * 1.28); font-size: calc(var(--t) * 1.16); }
   .atriles { --alto-atril: 104px; }
 }
@@ -263,7 +276,7 @@ html.tele { font-size: max(16px, calc(var(--dvh) * 2.15)); --w: min(94vw, calc(v
 .tele .teclado, .tele .secreto, .tele #botonLanzar, .tele #botonVolver { display: none !important; }
 .tele .mensaje { font-size: 1.45rem; }
 .tele .lanzador.resultado .mensaje { font-size: 4rem; }
-.tele .foso { --alto: calc(var(--dvh) * 13); }
+.tele .foso { --alto: calc(var(--dvh) * 17); --disco: calc(var(--w) * 0.9); }
 .tele .atriles { --alto-atril: 5.4rem; }
 .sala { min-height: calc(var(--dvh) * 100); display: grid; align-content: center; justify-items: center; gap: calc(var(--dvh) * 4); padding: 20px; }
 .entrada { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(var(--dvh) * 5); }

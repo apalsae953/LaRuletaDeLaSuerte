@@ -106,10 +106,11 @@
   const EXPLICACION = {
     quiebra: 'Pierdes el turno, el dinero del panel y el premio.', pierde: 'Pasa el turno al siguiente.',
     doy: 'Entregas tu dinero y tus gajos al rival que elijas. Conservas el turno.', x2: 'Doblas tu marcador.', medio: 'Tu marcador se queda en la mitad.',
-    comodin: 'Evita perder el turno una vez. Tras una quiebra, sigues, pero desde cero.', premio: 'Vale el dinero que lleva escrito. Se cobra solo si resuelves ese panel; hasta entonces no se puede gastar.',
+    comodin: 'Evita perder el turno una vez. Tras una quiebra, sigues, pero desde cero.', premio: 'Esconde un regalo: al levantarlo se descubre qué es y cuánto vale. Se cobra solo si resuelves ese panel; hasta entonces no se puede gastar.',
     ayuda: 'Un sobre de color en la final: consonante, vocal o cinco segundos extra.', doble: 'Tras acertar, otra consonante por la misma cifra.',
     robo: 'Tras acertar una consonante, quitas a un rival su dinero y todos sus gajos.', vocales: 'Descubre todas las vocales gratis.',
-    empiezo: 'Te deja abrir un panel que no te tocaba.', gran1: 'Gran premio: con las dos mitades, resuelve y cobras lo que llevan escrito. Media parte no vale nada.',
+    empiezo: 'Te deja abrir un panel que no te tocaba.', gran1: 'Son dos gajos y hacen falta los dos: levanta ambos y resuelve ese panel. Media parte sola no vale nada. Lo que esconde se descubre al levantar la primera.',
+    mil: 'Un gajo partido en tres: 1.000 € en el centro y una quiebra a cada lado. No se levanta.',
     expres: 'Tras acertar, 45 segundos para resolver sin ruleta. Un fallo es quiebra.', bote: 'Acierta consonante y resuelve para llevarte el bote.',
   };
   for (const [tipo, texto] of Object.entries(EXPLICACION)) {
@@ -216,7 +217,7 @@
       switch (e.tipo) {
         case 'panel': pintarPanel(); pintarPista(); break;
         case 'aviso': $('mensaje').textContent = e.texto; break;
-        case 'letras': await revelar(e.indices, ['crono', 'expres'].includes(motor.fase) ? 90 : 230); break;
+        case 'letras': if (e.juntas) await revelarJuntas(e.indices); else await revelar(e.indices, ['crono', 'expres'].includes(motor.fase) ? 90 : 230); break;
         case 'resuelto': RDS.sonido.tocar('destape'); await revelar(e.indices, 25, true); break;
         case 'destape': pintarCasilla(e.indice, true); RDS.sonido.tocar('destape'); break;
         case 'oculta': $('mensaje').textContent = `La ${e.letra} era la letra oculta. Resuelve y ganas el supercomodín.`; RDS.sonido.tocar('gajo'); await espera(1300); break;
@@ -240,6 +241,15 @@
       await espera(ritmo);
     }
     for (const i of indices) { pintarCasilla(i, true); await espera(ritmo * 0.7); }
+  }
+  // Todas las vocales: se iluminan y se giran a la vez.
+  async function revelarJuntas(indices) {
+    for (const i of indices) $('panel').querySelector(`[data-i="${i}"]`).classList.add('encendida');
+    RDS.sonido.tocar('letra');
+    await espera(700);
+    RDS.sonido.tocar('destape');
+    for (const i of indices) pintarCasilla(i, true);
+    await espera(500);
   }
   function sacudir() {
     const p = $('plato');
@@ -333,6 +343,8 @@
     const colectivo = ['preparados', 'velocidad', 'finPanel', 'finParte', 'finPrograma'].includes(motor.fase) && motor.rondaActual.tipo !== 'final';
     document.querySelectorAll('.flecha').forEach((f, i) => f.classList.toggle('activa', !colectivo && i === motor.turno));
   }
+  // Con móviles de mando, o jugando en uno, los pulsadores no llevan letras.
+  const conTeclado = () => !alCambiar && matchMedia('(hover: hover) and (pointer: fine)').matches;
   function pintarAtriles() {
     const caja = $('atriles');
     const f = motor.fase;
@@ -355,8 +367,9 @@
       a.textContent = '';
       const linea = (clase, texto) => { const s = document.createElement('span'); s.className = clase; s.textContent = texto; a.append(s); };
       linea('nombre', j.nombre);
-      // En velocidad el atril es el pulsador: sin marcador ni rótulos.
+      // En velocidad el atril es el pulsador: con teclado dice su tecla; en el móvil va liso.
       if (!enVelocidad) linea('marcador', euros(j.marcador));
+      else if (conTeclado() && !j.maquina) linea('marcador', 'Tecla ' + TECLAS_PULSADOR[i]);
       linea('total', 'Total ' + euros(j.total) + (j.coche ? ' y coche' : ''));
       const g = document.createElement('span');
       g.className = 'gajos';
@@ -589,8 +602,9 @@
       if (motor !== m) return;
       textoTiro(gajo.tipo === 'cifra' ? euros(gajo.valor) : gajo.tipo === 'sobre' ? 'Sobre cerrado' : RDS.NOMBRES[gajo.tipo]);
       $('lanzador').classList.add('resultado');
+      acercar(mio.jugador);
       if (gajo.tipo === 'bote') { RDS.sonido.tocar('gana'); confeti(40); }
-      await espera(1150);
+      await espera(1900);
       if (motor !== m) return;
       cerrarTiro();
       await espera(420);
@@ -609,12 +623,12 @@
   function encuadrar() {
     const foso = $('foso').getBoundingClientRect();
     const lado = $('disco').offsetWidth;
-    const [an, al] = [innerWidth, innerHeight];
+    const [an, al] = [document.documentElement.clientWidth, innerHeight];
     const tumbado = an > al;
     const barra = tumbado ? Math.min(Math.max(an * 0.27, 230), 520) : 0;
-    const pie = tumbado ? 0 : Math.max(al * 0.25, 170);
+    const pie = tumbado ? 0 : Math.max(al * 0.25, 186);
     // El conjunto mide de alto 1,06 veces el disco porque las flechas sobresalen por abajo.
-    const visto = Math.min((al - pie - 20) / 1.06, an - barra - 20);
+    const visto = Math.min((al - pie - 10) / 1.06, an - barra - 8);
     const cx = tumbado ? (an - barra) / 2 : an / 2;
     const cy = (al - pie - visto * 1.06) / 2 + visto / 2;
     const x0 = foso.left + foso.width / 2;
@@ -623,10 +637,22 @@
     p.setProperty('--dx', cx - x0 + 'px');
     p.setProperty('--dy', cy - y0 + 'px');
     p.setProperty('--escala', visto / lado);
+    p.setProperty('--ladeo', '0deg');
+    plano = { x: cx - x0, y: cy - y0, alto: tumbado ? al : al - pie, medio: cy, visto, lado };
     const l = $('lanzador').style;
     if (tumbado) { l.left = cx + visto / 2 + 'px'; l.right = '0'; l.top = '0'; l.height = al + 'px'; } else { l.left = '0'; l.right = '0'; l.top = al - pie + 'px'; l.height = pie + 'px'; }
   }
-  window.addEventListener('resize', () => { if (tiro) encuadrar(); });
+  let plano = null;
+  // Al parar, la cámara se acerca al gajo que señala la flecha y lo pone derecho.
+  function acercar(jugador) {
+    const zoom = 2.1;
+    const p = $('plato').style;
+    p.setProperty('--dx', plano.x + 'px');
+    p.setProperty('--dy', plano.y + plano.alto / 2 - plano.medio - plano.visto * zoom * 0.385 + 'px');
+    p.setProperty('--ladeo', 180 - RDS.FLECHAS[jugador] + 'deg');
+    p.setProperty('--escala', (plano.visto / plano.lado) * zoom);
+  }
+  window.addEventListener('resize', () => { if (tiro) { encuadrar(); if ($('lanzador').classList.contains('resultado')) acercar(tiro.jugador); } });
   // Se puede coger fuerza con el botón o agarrando la propia ruleta.
   for (const id of ['botonLanzar', 'disco']) {
     $(id).addEventListener('pointerdown', (e) => {

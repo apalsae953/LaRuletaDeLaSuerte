@@ -186,10 +186,39 @@ test('trescientos programas completos jugados por máquinas terminan sin errores
   console.log('pasos max', pasosMax, 'ganador medio', Math.round(totales.reduce((a, b) => a + b) / totales.length), JSON.stringify(acciones));
 });
 
-test('los premios dicen lo que valen, no se pueden gastar y se cobran al resolver', () => {
+test('premio y gran premio son un secreto hasta que se levanta su gajo', () => {
+  const m = crear({ rondas: [{ tipo: 'ruleta', variante: 'normal', especiales: true }] });
+  const avisos = () => m.eventos.filter(([t]) => t === 'aviso').map(([, d]) => d.texto).join(' ');
+  for (const [tipo, letra] of [['premio', 'S'], ['gran', 'C']]) {
+    const g = m.ruleta.find((h) => h.encima && h.encima.tipo === tipo).encima;
+    const valor = g.valor >= 1000 ? `${Math.floor(g.valor / 1000)}.${String(g.valor % 1000).padStart(3, '0')} €` : `${g.valor} €`;
+    const nombre = g.nombre.slice(1);
+    caer(m, tipo);
+    assert.ok(!avisos().includes(nombre) && !avisos().includes(valor), 'se ha contado antes de tiempo');
+    m.decirConsonante(letra);
+    assert.ok(avisos().includes(nombre) && avisos().includes(valor), 'no se ha descubierto al levantarlo');
+  }
+});
+test('con una sola mitad no se cobra el gran premio', () => {
+  const m = crear({ rondas: [{ tipo: 'ruleta', variante: 'normal', especiales: true }] });
+  caer(m, 'gran'); m.decirConsonante('S'); resolver(m); assert.equal(m.jugadores[0].total, 0);
+});
+test('todas las vocales salen en un único destape', () => {
+  const m = crear({ frase: { ...FRASE, texto: 'Murciélago y pie' } }); m.actual.gajos = [{ tipo: 'vocales' }]; m.eventos.length = 0; m.usarGajo('vocales');
+  const letras = m.eventos.filter(([t]) => t === 'letras');
+  assert.equal(letras.length, 1); assert.ok(letras[0][1].juntas); assert.equal(letras[0][1].indices.length, 7); assert.equal(m.quedanVocales, false);
+});
+test('el gajo de 1.000 € va entre dos quiebras, no se levanta y no está en el último panel', () => {
+  const m = crear({ rondas: [{ tipo: 'ruleta', variante: 'normal', especiales: true }, { tipo: 'ruleta', variante: 'bote' }] });
+  const i = m.ruleta.findIndex((h) => h.encima && h.encima.tipo === 'mil');
+  assert.deepEqual([0, 1, 2].map((s) => m.gajoDe(i, s).tipo), ['quiebra', 'cifra', 'quiebra']);
+  m.tirar(i, 1); m.aterrizar(); m.decirConsonante('S'); assert.equal(m.actual.marcador, 1000); assert.equal(m.ruleta[i].encima.tipo, 'mil');
+  m.tirar(i, 0); m.aterrizar(); assert.equal(m.jugadores[0].marcador, 0); assert.equal(m.turno, 1);
+  resolver(m); m.siguienteRonda(); assert.ok(!m.ruleta.some((h) => h.encima && h.encima.tipo === 'mil'));
+});
+
+test('los premios no se pueden gastar y se cobran al resolver', () => {
   const m = crear();
-  const premio = m.ruleta.find((h) => h.encima && h.encima.tipo === 'premio').encima;
-  assert.match(m.anuncio(), new RegExp(`${premio.nombre.slice(1)} \\(${premio.valor} €\\)`));
   m.actual.marcador = 0; m.actual.gajos = [{ tipo: 'premio', valor: 450, nombre: 'Una bicicleta' }, { tipo: 'gran', mitad: 1, valor: 1500, nombre: 'V' }, { tipo: 'gran', mitad: 2, valor: 1500, nombre: 'V' }];
   assert.equal(m.puedeComprar, false, 'el premio no sirve para comprar vocales');
   const antes = m.actual.total; const quien = m.turno;

@@ -32,6 +32,7 @@
   const HUECOS_GRAN = [14, 15];
   const HUECO_EXPRES = 19;
   const HUECO_BOTE = 19;
+  const HUECO_MIL = 21; // quiebra, 1.000 € y quiebra, pegado al 1/2 para que cueste más
 
   const PROGRAMAS = {
     corto: [
@@ -53,6 +54,9 @@
   };
   const TITULOS_RULETA = { normal: 'Panel temático', oculta: 'Panel de la letra oculta', pregunta: 'Panel con pregunta', eliges: 'Panel tú eliges', bote: 'Panel con bote' };
   const SOBRES = [1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 'coche'];
+
+  // Los premios se nombran en mitad de una frase, sin perder las mayúsculas de los lugares.
+  const minuscula = (t) => t[0].toLowerCase() + t.slice(1);
 
   class Motor {
     constructor({ jugadores, frases, programa = 'corto', azar = Math.random, alEmitir = () => {} }) {
@@ -126,6 +130,12 @@
         this.emitir('oculta', { jugador: this.turno, letra });
       }
       return celdas.length;
+    }
+    descubrirJuntas(letras) {
+      const celdas = this.ocultas((b) => letras.includes(b));
+      celdas.forEach((c) => { c.visible = true; });
+      for (const l of letras) if (!this.panel.dichas.includes(l)) this.panel.dichas.push(l);
+      if (celdas.length) this.emitir('letras', { juntas: true, indices: celdas.map((c) => this.panel.celdas.indexOf(c)) });
     }
     descubrirTodo() {
       const celdas = this.ocultas();
@@ -275,6 +285,7 @@
           HUECOS_GRAN.forEach((i, k) => { hueco(i).encima = { tipo: 'gran', mitad: k + 1, nombre, valor }; });
         }
         if (!this.expresRetirado) hueco(HUECO_EXPRES).encima = { tipo: 'expres' };
+        hueco(HUECO_MIL).encima = { tipo: 'mil' };
       }
       if (r.variante === 'bote') {
         this.bote = BOTE_INICIAL;
@@ -326,23 +337,12 @@
         this.fase = 'preparados';
         return this.aviso('Dos minutos. Una letra por turno y sin ruleta. Resolverlo vale 300 €.');
       }
-      this.entrarTurno(this.anuncio());
+      this.entrarTurno(`Turno de ${this.actual.nombre}.`);
     }
     elegirTema(i) {
       this.exigir('elegir');
       this.ponerPanel(this.rondaActual.opciones[i]);
-      this.entrarTurno(this.anuncio());
-    }
-    // Al abrir el panel se dice qué premios hay en la ruleta y cuánto valen.
-    anuncio() {
-      const nombre = (g) => g.nombre[0].toLowerCase() + g.nombre.slice(1);
-      const buscar = (tipo) => { const h = this.ruleta.find((x) => x.encima && x.encima.tipo === tipo); return h && h.encima; };
-      const premio = buscar('premio');
-      const gran = buscar('gran');
-      const lista = [];
-      if (premio) lista.push(`premio, ${nombre(premio)} (${premio.valor} €)`);
-      if (gran) lista.push(`gran premio, ${nombre(gran)} (${gran.valor} €)`);
-      return `Turno de ${this.actual.nombre}.${lista.length ? ` En la ruleta: ${lista.join('; ')}.` : ''}`;
+      this.entrarTurno(`Turno de ${this.actual.nombre}.`);
     }
     empezarCrono() { this.exigir('preparados'); this.fase = 'crono'; this.aviso(`${this.actual.nombre}, di una letra.`); }
 
@@ -359,6 +359,8 @@
 
     gajoDe(i, sub = 0) {
       const h = this.ruleta[i];
+      // El de los 1.000 € no se levanta: está entre dos quiebras y se queda en la ruleta.
+      if (h.encima && h.encima.tipo === 'mil') return sub === 1 ? { tipo: 'cifra', valor: 1000 } : { tipo: 'quiebra' };
       if (h.encima) return h.encima;
       if (h.base.tipo === 'triple') return { tipo: ['x2', 'cero', 'medio'][sub] };
       return h.base;
@@ -392,8 +394,8 @@
         x2: 'X2: acierta una consonante y doblas tu marcador.', medio: '1/2: si aciertas, tu marcador se queda en la mitad.',
         expres: 'Exprés. Di una consonante y decide si afrontas el reto.', bote: 'El gajo del bote. Acierta una consonante y resuelve.',
       };
-      if (g.tipo === 'premio') textos.premio = `Premio de ${g.valor} €: acierta una consonante, y lo cobras si resuelves.`;
-      if (g.tipo === 'gran') textos.gran = `Media parte del gran premio de ${g.valor} €. Acierta una consonante y te la llevas.`;
+      if (g.tipo === 'premio') textos.premio = 'Premio: acierta una consonante y descubre qué esconde.';
+      if (g.tipo === 'gran') textos.gran = 'Media parte del gran premio. Acierta una consonante y te la llevas.';
       this.aviso(textos[g.tipo] || `${NOMBRES[g.tipo]}: acierta una consonante y te lo llevas.`);
     }
 
@@ -431,7 +433,7 @@
         this.ruleta[this.tirada.hueco].encima = null;
         j.gajos.push(g);
         this.emitir('levanta', { jugador: this.turno, gajo: g });
-        texto += g.tipo === 'premio' ? ` Premio: ${g.nombre.toLowerCase()}, ${g.valor} €. Lo cobras si resuelves.` : g.tipo === 'gran' ? (j.gajos.filter((x) => x.tipo === 'gran').length === 2 ? ` Ya tienes las dos mitades: ${g.valor} € más si resuelves.` : ` Media parte del gran premio de ${g.valor} €. Falta la otra mitad y resolver.`) : ` Te llevas «${NOMBRES[g.tipo]}».`;
+        texto += g.tipo === 'premio' ? ` Premio: ${minuscula(g.nombre)}, ${g.valor} €. Lo cobras si resuelves.` : g.tipo === 'gran' ? (j.gajos.filter((x) => x.tipo === 'gran').length === 2 ? ` Ya tienes las dos mitades: ${g.valor} € más si resuelves.` : ` Media parte del gran premio: ${minuscula(g.nombre)}, ${g.valor} €. Falta la otra mitad y resolver.`) : ` Te llevas «${NOMBRES[g.tipo]}».`;
       }
       this.ultima = g;
       this.entrarTurno(texto + (this.quedanConsonantes ? '' : ' Ya no quedan consonantes.'));
@@ -496,7 +498,8 @@
       this.gastar(this.turno, tipo);
       this.emitir('gajo', { jugador: this.turno, tipo });
       if (tipo === 'vocales') {
-        for (const v of RDS.VOCALES) this.descubrir(v);
+        // Salen todas de golpe, no una detrás de otra.
+        this.descubrirJuntas(RDS.VOCALES);
         if (!this.ocultas().length) return this.panelGanado();
         if (this.fase === 'turno') return this.entrarTurno('Todas las vocales a la vista.');
         return this.aviso('Todas las vocales a la vista.');
@@ -652,9 +655,9 @@
       let extra = '';
       let suma = j.marcador;
       const premio = this.gastar(this.turno, 'premio');
-      if (premio) { suma += premio.valor; this.premioEntregado = true; extra += ` Se lleva ${premio.nombre.toLowerCase()} (${premio.valor} €).`; }
+      if (premio) { suma += premio.valor; this.premioEntregado = true; extra += ` Se lleva ${minuscula(premio.nombre)} (${premio.valor} €).`; }
       const mitades = j.gajos.filter((g) => g.tipo === 'gran');
-      if (mitades.length === 2) { suma += mitades[0].valor; extra += ` Gran premio: ${mitades[0].nombre.toLowerCase()} (${mitades[0].valor} €).`; this.retirarGran(); }
+      if (mitades.length === 2) { suma += mitades[0].valor; extra += ` Gran premio: ${minuscula(mitades[0].nombre)} (${mitades[0].valor} €).`; this.retirarGran(); }
       if (this.opcionBote) { suma += this.bote; extra += ` Y el bote de ${this.bote} €.`; this.boteGanado = true; }
       const o = this.panel.oculta;
       if (o && o.jugador === this.turno) { j.gajos.push({ tipo: 'super' }); extra += ' Encontró la letra oculta: gana el supercomodín.'; }
@@ -662,9 +665,9 @@
       // El dinero del panel solo lo conserva quien resuelve.
       this.jugadores.forEach((x) => { x.marcador = 0; x.gajos = x.gajos.filter((g) => g.tipo !== 'premio'); });
       if (this.jugadores.some((x) => x.gajos.filter((g) => g.tipo === 'gran').length === 2)) this.retirarGran();
-      // El Exprés se retira antes del último panel con ruleta.
+      // El Exprés y los 1.000 € se retiran antes del último panel con ruleta.
       const quedan = this.rondas.slice(this.ronda + 1).filter((x) => x.tipo === 'ruleta').length;
-      if (quedan <= 1) { const h = this.ruleta[HUECO_EXPRES]; if (h.encima && h.encima.tipo === 'expres') h.encima = null; }
+      if (quedan <= 1) this.ruleta.forEach((h) => { if (h.encima && ['expres', 'mil'].includes(h.encima.tipo)) h.encima = null; });
       this.salida = this.siguiente(this.turno);
       this.emitir('ganador', { jugador: this.turno, cantidad: suma });
       const texto = `${j.nombre} resuelve y gana ${suma} €.${extra}`;

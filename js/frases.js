@@ -139,6 +139,9 @@
       for (let i = 0; i < 40; i++) { f = RDS.generador.generar(tipo, this.azar); if (this.nueva(f)) break; }
       return this.marcar(f);
     }
+    canciones() {
+      return RDS.base_.canciones.map(([a, t]) => ({ texto: t, pista: a, categoria: 'Canción' })).filter((f) => RDS.soloLetras(f.texto).length > 7);
+    }
     // Prefiere internet la mitad de las veces para dar variedad.
     mezclar(tipo, locales) {
       const red = this.deReserva(tipo);
@@ -150,12 +153,13 @@
       const B = RDS.base_;
       switch (tipo) {
         case 'musica': {
-          const locales = B.canciones.map(([a, t]) => ({ texto: t, pista: a, categoria: 'Canción' })).filter((f) => RDS.soloLetras(f.texto).length > 7);
-          return this.mezclar('cancion', locales);
+          return this.mezclar('cancion', this.canciones());
         }
         case 'velocidad': {
           const r = this.azar();
-          if (r < 0.45) return this.pedir('musica');
+          // Si no quedan canciones por estrenar, mejor un titular nuevo que repetir.
+          const quedan = this.deReserva('cancion').length || this.canciones().some((f) => this.nueva(f) && RDS.componer(f.texto));
+          if (r < 0.45 && quedan) return this.pedir('musica');
           return this.generada(r < 0.8 ? 'titular' : 'amable');
         }
         case 'palabra': {
