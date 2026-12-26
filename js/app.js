@@ -517,6 +517,9 @@
     const util = !(['finPanel', 'finParte', 'finPrograma', 'preparados', 'velocidad', 'pregunta', 'enigma', 'elegir', 'empiezo', 'finalAyuda', 'finalRuleta'].includes(motor.fase)
       || (escribiendo && ajustes.modo === 'voz'));
     $('teclado').hidden = !util;
+    $('plato').classList.toggle('en-turno', motor.fase === 'turno');
+    // Mientras no haga falta decir una letra, el sitio del teclado es para la ruleta.
+    $('plato').classList.toggle('gran-ruleta', !util || motor.actual.maquina || (motor.fase === 'turno' && !pidiendoVocal) || document.documentElement.classList.contains('tele'));
     $('teclado').classList.toggle('vocales', pidiendoVocal);
     teclas.forEach((b, l) => {
       b.disabled = !admite(l);

@@ -3,7 +3,7 @@
   const RDS = (raiz.RDS = raiz.RDS || {});
   const NS = 'http://www.w3.org/2000/svg';
   const R = 600;
-  const FONDO_LETRAS = 345; // lo que ocupa hacia dentro la palabra más larga
+  const FONDO_LETRAS = 265; // lo que ocupa hacia dentro la palabra más larga
   const COLOR_CIFRAS = [['#16973c', '#fff'], ['#de1f26', '#fff'], ['#7d2b93', '#fff'], ['#1263c6', '#fff'], ['#fbc403', '#1a1130']];
   const ASPECTO = {
     quiebra: ['#0a0a0c', '#fff', ['QUIEBRA']], pierde: ['#fff', '#0a0a0c', ['PIERDE', 'TURNO']], doy: ['#8fdcff', '#d0107e', ['SE LO', 'DOY']],
@@ -42,13 +42,13 @@
       // Las letras se apilan hacia el borde y se leen desde los atriles, como en el programa.
       // El tamaño sale de la palabra más larga, para que cada gajo quede lleno.
       const largo = Math.max(1, ...lineas.map((l) => l.length));
-      const paso = Math.min(ancho < 10 ? 62 : lineas.length > 1 ? 60 : 80, FONDO_LETRAS / largo);
+      const paso = Math.min(ancho < 10 ? 44 : lineas.length > 1 ? 42 : 54, FONDO_LETRAS / largo);
       lineas.forEach((linea, col) => {
         const lado = lineas.length === 1 ? 0 : (col === 0 ? 1 : -1) * ancho * 0.23;
         // Crecen hacia fuera, igual que el gajo, y todas las palabras acaban en el borde.
-        let r = R - 18;
+        let r = R - 24;
         for (let i = linea.length - 1, k = 0; i >= 0; i--, k++) {
-          const alto = paso * (1.16 - (0.32 * k) / Math.max(1, largo - 1));
+          const alto = paso * (1.08 - (0.16 * k) / Math.max(1, largo - 1));
           const [x, y] = polar(lado, r - alto / 2);
           const cabe = (((ancho * Math.PI) / 180) * (r - alto / 2)) / lineas.length / 0.8;
           crear('text', { transform: `translate(${x} ${y}) rotate(${180 + lado})`, 'font-size': Math.min(alto * 1.24, cabe), 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g).textContent = linea[i];
@@ -70,7 +70,7 @@
     remate(n) {
       // Pivotes del borde y buje central.
       for (let i = 0; i < n; i++) { const [x, y] = polar((i + 0.5) * (360 / n), R - 6); crear('circle', { cx: x, cy: y, r: 6, fill: '#fff6d2', stroke: '#8a6200', 'stroke-width': 1.5 }, this.svg); }
-      crear('circle', { r: 165, fill: '#241a78', stroke: '#d9a521', 'stroke-width': 10 }, this.svg);
+      crear('circle', { r: 120, fill: '#241a78', stroke: '#d9a521', 'stroke-width': 10 }, this.svg);
       this.pasos = n;
     }
     dibujar(huecos) {

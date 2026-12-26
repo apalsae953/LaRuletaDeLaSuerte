@@ -142,7 +142,7 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 /* La ruleta asoma por debajo; al girar, la ventana crece hacia arriba. */
 .foso { position: relative; height: var(--alto); --disco: calc(var(--w) * 1.364); --alto: min(calc(var(--w) * 0.24), calc(var(--dvh) * 19)); }
 .ventana {
-  position: absolute; left: 50%; bottom: 0; width: 100vw; max-width: calc(var(--w) * 1.33); transform: translateX(-50%); height: calc(var(--w) * 0.62);
+  position: absolute; left: 50%; bottom: 0; width: 100vw; max-width: calc(var(--w) * 1.33); transform: translateX(-50%); height: var(--disco);
   clip-path: inset(calc(100% - var(--alto)) 0 -20px 0); transition: clip-path 0.4s; pointer-events: none;
 }
 /* El disco lleva la ruleta y las flechas de los atriles; se mueve y se escala en bloque. */
@@ -221,7 +221,8 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
   .concursante { grid-template-columns: 1fr auto; align-items: center; border-radius: 8px; }
   .teclado { grid-template-columns: repeat(9, 1fr); }
   .tecla { height: min(42px, calc(var(--dvh) * 5.4)); }
-  .acciones .boton { padding-inline: 0.8em; }
+  .acciones .boton { padding-inline: 0.7em; font-size: 0.93rem; }
+  .acciones { gap: 6px; }
   .atriles { --alto-atril: 114px; }
   .atril { padding-inline: 3px; }
   .atril .nombre, .atril .total, .atril .marcador { flex: 0 0 100%; max-width: 100%; }
@@ -229,9 +230,13 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
   .atril .ficha { padding: 1px 4px; font-size: 0.85rem; }
   .atril .ficha.usable { padding: 4px 8px; font-size: 1rem; }
 }
-/* Pantallas anchas: el disco es menor para que asome más gajo. */
-@media (min-aspect-ratio: 1/1) and (min-height: 481px) {
-  .foso { --disco: calc(var(--w) * 0.92); }
+/* Sin teclado, la ruleta crece hasta ocupar todo el hueco libre. */
+@media (min-height: 481px), (orientation: portrait) {
+  .gran-ruleta { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
+  .gran-ruleta .teclado { display: none; }
+  .gran-ruleta .mandos { padding-block: 4px 10px; }
+  .gran-ruleta .foso { --alto: 100% !important; height: auto; }
+  .gran-ruleta:not(.lanzando) .foso { clip-path: inset(0 -100vw -24px); }
 }
 /* Con ratón, el abecedario cabe en una fila y la ruleta gana ese sitio. */
 @media (min-width: 1000px) and (min-height: 600px) and (pointer: fine) {
@@ -240,7 +245,7 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 }
 /* Móvil en vertical: sobra alto, así que la ruleta enseña más. */
 @media (max-aspect-ratio: 3/4) {
-  .foso { --alto: min(calc(var(--w) * 0.4), calc(var(--dvh) * 19.4)); }
+  .foso { --disco: calc(var(--w) * 1.5); --alto: min(calc(var(--w) * 0.4), calc(var(--dvh) * 19.4)); }
   .casilla { height: calc(var(--t) * 1.45); font-size: calc(var(--t) * 1.3); }
 }
 /* Móvil pequeño en vertical: se aprieta todo un poco para que quepa el teclado. */
@@ -271,12 +276,13 @@ input[type='radio'], input[type='checkbox'] { accent-color: var(--oro); width: 1
 /* ---------- Tele ---------- */
 /* Se ve de lejos: todo crece con la pantalla y el panel gana el sitio del teclado. */
 html.tele { font-size: max(16px, calc(var(--dvh) * 2.15)); --w: min(94vw, calc(var(--dvh) * 128)); }
-.tele .casilla { height: calc(var(--t) * 1.2); font-size: calc(var(--t) * 1.1); }
+.tele .casilla { height: calc(var(--t) * 1.02); font-size: calc(var(--t) * 0.98); }
+/* Tirar, comprar y resolver se eligen en el móvil: ese sitio es para la ruleta. */
+.tele .en-turno .acciones { display: none; }
 .tele .pista strong { font-size: 1.9rem; } .tele .indicador { font-size: 2.2rem; }
 .tele .teclado, .tele .secreto, .tele #botonLanzar, .tele #botonVolver { display: none !important; }
 .tele .mensaje { font-size: 1.45rem; }
 .tele .lanzador.resultado .mensaje { font-size: 4rem; }
-.tele .foso { --alto: calc(var(--dvh) * 17); --disco: calc(var(--w) * 0.9); }
 .tele .atriles { --alto-atril: 5.4rem; }
 .sala { min-height: calc(var(--dvh) * 100); display: grid; align-content: center; justify-items: center; gap: calc(var(--dvh) * 4); padding: 20px; }
 .entrada { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(var(--dvh) * 5); }

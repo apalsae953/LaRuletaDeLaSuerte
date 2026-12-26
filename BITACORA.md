@@ -35,7 +35,7 @@ Juego web para tres atriles que reproduce el concurso de Antena 3. HTML, CSS y J
 - `localStorage`: `rds.usadas` (historial), `rds.reserva`, `rds.ajustes`.
 - Reglas contrastadas con Wikipedia y prensa: vocal 50 euros, solo cobra quien resuelve, quiebra conserva comodín y gajos de ayuda, final con R, S, F, Y, O más tres consonantes y una vocal en 10 segundos.
 - Tiro: se mantiene pulsado para coger fuerza. Recorre siempre al menos media vuelta (norma del programa), entre 180 y 738 grados. No se enseña dónde caerá (petición del usuario) y el error es de 45 grados: ni con la fuerza perfecta se pasa del 13 % en la normal y del 24 % en la final.
-- Ruleta: letras grandes que llenan el gajo; al parar, la cámara se acerca al gajo y lo pone derecho (`acercar` en app.js). `--disco` es su diámetro en reposo.
+- Ruleta: lo grande es la ruleta, no las letras (petición del usuario). Con la clase `gran-ruleta` se esconde el teclado mientras no hace falta y la ruleta ocupa el hueco; en la tele también se esconden los botones del turno. `--disco` es su diámetro. Al parar, la cámara se acerca al gajo y lo pone derecho (`acercar` en app.js).
 - El recorte de la ruleta va en `body` y no en `html`: si no, en móviles reales ensancha la página y todo sale descentrado. Probar siempre con `isMobile`.
 - Gajo de 1.000 € entre dos quiebras: sale con los gajos especiales, no se levanta y se retira antes del último panel.
 - En la final, el coche es el gajo dorado del bote y va a la vista; el resto son sobres cerrados.
