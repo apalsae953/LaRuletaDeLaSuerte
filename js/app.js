@@ -11,7 +11,7 @@
   const SEGUNDOS_CRONO = 120;
   // Tiempo propio de cada jugador en el crono y para decir la solución en voz alta.
   const SEGUNDOS_LETRA = { reloj: 10, calma: 20 };
-  // Tras decir su letra, lo que tiene para decidir si resuelve.
+  // Tras acertar su letra, lo que tiene para decidir si resuelve.
   const SEGUNDOS_DECIDIR = { reloj: 6, calma: 12 };
   const SEGUNDOS_VOZ = { reloj: 20, calma: 40 };
   const euros = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';

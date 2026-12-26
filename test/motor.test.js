@@ -239,18 +239,20 @@ test('crono: quien calla pasa el turno y, con el crono a cero, queda una última
     m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.ultimaCrono(); gastar(m); assert.equal(m.fase, 'finPanel'); assert.equal(m.jugadores[0].total, 0);
   }
 });
-test('crono: tras decir la letra, esté o no, el mismo jugador puede resolver', () => {
+test('crono: quien acierta la letra puede resolver; si no está, pasa el turno', () => {
   const crono = () => { const m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); return m; };
-  for (const letra of ['S', 'Z']) {
-    let m = crono(); m.letraCrono(letra); assert.equal(m.turno, 0); assert.equal(m.fase, 'crono');
-    assert.throws(() => m.letraCrono('L')); // solo una letra por turno
-    resolver(m); assert.equal(m.jugadores[0].total, 300); assert.equal(m.salida, 0);
-    m = crono(); m.letraCrono(letra); resolver(m, 'mal'); assert.equal(m.turno, 1); m.letraCrono('L'); assert.equal(m.turno, 1);
-    m = crono(); m.letraCrono(letra); m.sinLetra(); assert.equal(m.turno, 1); m.letraCrono('L');
-  }
+  let m = crono(); m.letraCrono('S'); assert.equal(m.turno, 0); assert.equal(m.fase, 'crono');
+  assert.throws(() => m.letraCrono('L')); // solo una letra por turno
+  resolver(m); assert.equal(m.jugadores[0].total, 300); assert.equal(m.salida, 0);
+  m = crono(); m.letraCrono('S'); resolver(m, 'mal'); assert.equal(m.turno, 1); m.letraCrono('L'); assert.equal(m.turno, 1);
+  m = crono(); m.letraCrono('S'); m.sinLetra(); assert.equal(m.turno, 1);
+  // Letra que no está o que ya estaba dicha: turno del siguiente, sin ocasión de resolver.
+  m.letraCrono('Z'); assert.equal(m.turno, 2); assert.throws(() => m.pasoCrono());
+  m.letraCrono('S'); assert.equal(m.turno, 0); assert.throws(() => m.pasoCrono());
   assert.throws(() => crono().pasoCrono()); // no se pasa sin haber dicho letra
   // Con el crono a cero también se puede resolver después de la última letra.
-  let m = crono(); m.ultimaCrono(); m.letraCrono('S'); assert.equal(m.fase, 'crono'); resolver(m); assert.equal(m.jugadores[0].total, 300);
+  m = crono(); m.ultimaCrono(); m.letraCrono('S'); assert.equal(m.fase, 'crono'); resolver(m); assert.equal(m.jugadores[0].total, 300);
+  m = crono(); m.ultimaCrono(); m.letraCrono('Z'); assert.equal(m.fase, 'finPanel'); assert.equal(m.jugadores[0].total, 0);
   // Si llega a cero mientras se lo piensa, conserva la ocasión de resolver.
   m = crono(); m.letraCrono('S'); m.ultimaCrono(); assert.throws(() => m.letraCrono('L')); resolver(m); assert.equal(m.jugadores[0].total, 300);
 });

@@ -462,7 +462,8 @@
       if (!n) this.emitir('fallo', { letra });
       if (!this.ocultas().length) return this.panelGanado();
       const previo = repetida ? `La ${letra} ya estaba dicha.` : n ? `Hay ${n === 1 ? 'una' : n} ${letra}.` : `No hay ${letra}.`;
-      // Esté o no la letra, quien la ha dicho puede resolver antes de que pase el turno.
+      if (!n) return this.pasarCrono(previo);
+      // Solo quien acierta la letra puede resolver antes de que pase el turno.
       this.rondaActual.dicha = true;
       this.aviso(`${previo} ${this.actual.nombre}, ¿resuelves?`);
     }
