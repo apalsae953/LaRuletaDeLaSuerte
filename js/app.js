@@ -11,6 +11,8 @@
   const SEGUNDOS_CRONO = 120;
   // Tiempo propio de cada jugador en el crono y para decir la solución en voz alta.
   const SEGUNDOS_LETRA = { reloj: 10, calma: 20 };
+  // Tras decir su letra, lo que tiene para decidir si resuelve.
+  const SEGUNDOS_DECIDIR = { reloj: 6, calma: 12 };
   const SEGUNDOS_VOZ = { reloj: 20, calma: 40 };
   const euros = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
 
@@ -144,7 +146,7 @@
 
   // ---------- Relojes ----------
   const crearReloj = (id, rotulo = '') => ({
-    clave: null, resta: 0, id: null, alAgotar: null,
+    clave: null, resta: 0, id: null, alAgotar: null, rotulo,
     // Con la misma clave el reloj continúa; con otra, empieza de nuevo.
     usar(clave, segundos, alAgotar) {
       if (this.clave !== clave) { this.clave = clave; this.resta = segundos; }
@@ -167,7 +169,7 @@
     pintar() {
       const o = $(id);
       o.hidden = false;
-      o.textContent = rotulo + (this.resta >= 60 ? `${Math.floor(this.resta / 60)}:${String(this.resta % 60).padStart(2, '0')}` : this.resta + ' s');
+      o.textContent = this.rotulo + (this.resta >= 60 ? `${Math.floor(this.resta / 60)}:${String(this.resta % 60).padStart(2, '0')}` : this.resta + ' s');
       o.classList.toggle('apura', this.resta <= 5);
       avisar();
     },
@@ -427,7 +429,10 @@
         boton('Resolver', empezarAResolver, { principal: !m.puedeTirar });
         if (!m.puedeTirar && !m.puedeComprar) boton('Paso', () => actuar(() => m.rendirse()));
         break;
-      case 'expres': case 'crono': case 'finalReloj': boton('Resolver', empezarAResolver, { principal: true }); break;
+      case 'expres': case 'crono': case 'finalReloj':
+        boton('Resolver', empezarAResolver, { principal: true });
+        if (m.fase === 'crono' && m.rondaActual.dicha) boton('Paso', () => actuar(() => m.pasoCrono()));
+        break;
       case 'dar': case 'robar':
         rivales().forEach((j) => boton(j.nombre, () => actuar(() => (m.fase === 'dar' ? m.darA(j.indice) : m.robarA(j.indice))), { clase: COLORES[j.indice], nota: `${euros(j.marcador)}${j.gajos.length ? `, ${j.gajos.length} gajo${j.gajos.length > 1 ? 's' : ''}` : ''}` }));
         if (m.fase === 'robar') boton('Mejor no', () => actuar(() => m.robarA(null)));
@@ -507,7 +512,7 @@
       case 'turno': return vocal && m.puedeComprar;
       case 'consonante': case 'doble': return !vocal;
       case 'expres': return !vocal || m.puedeComprar;
-      case 'crono': return true;
+      case 'crono': return !m.rondaActual.dicha;
       case 'finalLetras': return !m.final.pedidas.includes(l) && (vocal ? m.final.vocales > 0 : m.final.consonantes > 0);
       default: return false;
     }
@@ -798,7 +803,11 @@
     } else if (['turno', 'consonante', 'doble'].includes(f) && ajustes.ritmo === 'reloj' && !m.actual.maquina) {
       reloj.usar(`jugada${contadorJugadas++}`, SEGUNDOS_TURNO, agotar);
     } else reloj.quitar();
-    if (f === 'crono' && !m.actual.maquina) relojLetra.usar(`letra${m.ronda}-${m.turno}-${!!m.rondaActual.ultima}`, SEGUNDOS_LETRA[ajustes.ritmo], () => actuar(() => m.sinLetra()));
+    if (f === 'crono' && !m.actual.maquina) {
+      const { dicha, ultima } = m.rondaActual;
+      relojLetra.rotulo = dicha ? 'Resolver ' : 'Letra ';
+      relojLetra.usar(`letra${m.ronda}-${m.turno}-${!!ultima}-${!!dicha}`, (dicha ? SEGUNDOS_DECIDIR : SEGUNDOS_LETRA)[ajustes.ritmo], () => actuar(() => m.sinLetra()));
+    }
     else relojLetra.quitar();
     pintarPista();
     const pendiente = pulsoPendiente;
@@ -813,7 +822,7 @@
       return;
     }
     if (['preparados', 'finPanel', 'finParte', 'finPrograma'].includes(f) || !m.actual.maquina) return;
-    automata = setTimeout(jugarMaquina, f === 'escribiendo' ? 1500 : 1100);
+    automata = setTimeout(jugarMaquina, f === 'escribiendo' ? 1500 : f === 'crono' && m.rondaActual.dicha ? 500 : 1100);
   }
   let contadorJugadas = 0;
   function jugarMaquina() {
@@ -828,7 +837,7 @@
     if (accion === 'resolver') return void empezarAResolver();
     if (accion === 'rendirse') return; // espera a que se agote el reloj
     const hacer = {
-      consonante: () => m.decirConsonante(x), vocal: () => m.comprarVocal(x), letra: () => m.letraCrono(x), usar: () => m.usarGajo(x),
+      consonante: () => m.decirConsonante(x), vocal: () => m.comprarVocal(x), letra: () => m.letraCrono(x), paso: () => m.pasoCrono(), usar: () => m.usarGajo(x),
       expres: () => m.decidirExpres(x), comodin: () => m.decidirComodin(x), dar: () => m.darA(x), robar: () => m.robarA(x), tema: () => m.elegirTema(x),
       pregunta: () => m.responderPregunta(x), enigma: () => m.responderEnigma(x), ayuda: () => m.elegirAyuda(x), letraFinal: () => m.decirLetraFinal(x),
     };

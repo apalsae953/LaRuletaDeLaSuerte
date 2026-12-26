@@ -134,7 +134,7 @@ test('letra oculta: quien la dice y resuelve gana el supercomodín', () => {
 });
 test('panel con pregunta da 200 más', () => { const m = crear({ rondas: [{ tipo: 'ruleta', variante: 'pregunta' }] }); resolver(m); assert.equal(m.fase, 'pregunta'); m.responderPregunta('Sí'); assert.equal(m.jugadores[0].total, 200); });
 test('crono: una letra por turno, 300 al resolver, y si se acaba abre el siguiente', () => {
-  let m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.letraCrono('S'); assert.equal(m.turno, 1); m.letraCrono('A'); assert.equal(m.turno, 2); resolver(m); assert.equal(m.jugadores[2].total, 300); assert.equal(m.salida, 2);
+  let m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.letraCrono('S'); m.pasoCrono(); assert.equal(m.turno, 1); m.letraCrono('A'); m.pasoCrono(); assert.equal(m.turno, 2); resolver(m); assert.equal(m.jugadores[2].total, 300); assert.equal(m.salida, 2);
   m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.tiempoAgotado(); assert.equal(m.salida, 1); assert.equal(m.fase, 'finPanel');
 });
 test('velocidad: 100 al acertar; quien falla puede volver a pulsar; decreciente baja', () => {
@@ -179,7 +179,7 @@ test('trescientos programas completos jugados por máquinas terminan sin errores
       if (m.fase === 'tirando') { m.aterrizar(); continue; }
       if (m.fase === 'finalGirando') { m.aterrizarFinal(); continue; }
       const [a, x] = ia.decidir(); acciones[a] = (acciones[a] || 0) + 1;
-      ({ tirar: () => m.tirar(), consonante: () => m.decirConsonante(x), vocal: () => m.comprarVocal(x), letra: () => m.letraCrono(x), usar: () => m.usarGajo(x), resolver: () => m.iniciarResolucion(), expres: () => m.decidirExpres(x), comodin: () => m.decidirComodin(x), dar: () => m.darA(x), robar: () => m.robarA(x), tema: () => m.elegirTema(x), pregunta: () => m.responderPregunta(x), enigma: () => m.responderEnigma(x), ayuda: () => m.elegirAyuda(x), girarFinal: () => m.girarFinal(), letraFinal: () => m.decirLetraFinal(x), rendirse: () => m.tiempoAgotado() })[a]();
+      ({ tirar: () => m.tirar(), consonante: () => m.decirConsonante(x), vocal: () => m.comprarVocal(x), letra: () => m.letraCrono(x), paso: () => m.pasoCrono(), usar: () => m.usarGajo(x), resolver: () => m.iniciarResolucion(), expres: () => m.decidirExpres(x), comodin: () => m.decidirComodin(x), dar: () => m.darA(x), robar: () => m.robarA(x), tema: () => m.elegirTema(x), pregunta: () => m.responderPregunta(x), enigma: () => m.responderEnigma(x), ayuda: () => m.elegirAyuda(x), girarFinal: () => m.girarFinal(), letraFinal: () => m.decirLetraFinal(x), rendirse: () => m.tiempoAgotado() })[a]();
     }
     pasosMax = Math.max(pasosMax, pasos); totales.push(Math.max(...m.jugadores.map((j) => j.total)));
   }
@@ -235,7 +235,22 @@ test('la letra oculta siempre es una consonante', () => {
 test('crono: quien calla pasa el turno y, con el crono a cero, queda una última jugada', () => {
   let m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.sinLetra(); assert.equal(m.turno, 1); assert.equal(m.fase, 'crono');
   m.ultimaCrono(); assert.equal(m.turno, 1); assert.equal(m.fase, 'crono'); resolver(m); assert.equal(m.jugadores[1].total, 300);
-  for (const gastar of [(x) => x.letraCrono('S'), (x) => x.sinLetra(), (x) => resolver(x, 'mal')]) {
+  for (const gastar of [(x) => { x.letraCrono('S'); x.pasoCrono(); }, (x) => x.sinLetra(), (x) => resolver(x, 'mal')]) {
     m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); m.ultimaCrono(); gastar(m); assert.equal(m.fase, 'finPanel'); assert.equal(m.jugadores[0].total, 0);
   }
+});
+test('crono: tras decir la letra, esté o no, el mismo jugador puede resolver', () => {
+  const crono = () => { const m = crear({ rondas: [{ tipo: 'crono' }] }); m.empezarCrono(); return m; };
+  for (const letra of ['S', 'Z']) {
+    let m = crono(); m.letraCrono(letra); assert.equal(m.turno, 0); assert.equal(m.fase, 'crono');
+    assert.throws(() => m.letraCrono('L')); // solo una letra por turno
+    resolver(m); assert.equal(m.jugadores[0].total, 300); assert.equal(m.salida, 0);
+    m = crono(); m.letraCrono(letra); resolver(m, 'mal'); assert.equal(m.turno, 1); m.letraCrono('L'); assert.equal(m.turno, 1);
+    m = crono(); m.letraCrono(letra); m.sinLetra(); assert.equal(m.turno, 1); m.letraCrono('L');
+  }
+  assert.throws(() => crono().pasoCrono()); // no se pasa sin haber dicho letra
+  // Con el crono a cero también se puede resolver después de la última letra.
+  let m = crono(); m.ultimaCrono(); m.letraCrono('S'); assert.equal(m.fase, 'crono'); resolver(m); assert.equal(m.jugadores[0].total, 300);
+  // Si llega a cero mientras se lo piensa, conserva la ocasión de resolver.
+  m = crono(); m.letraCrono('S'); m.ultimaCrono(); assert.throws(() => m.letraCrono('L')); resolver(m); assert.equal(m.jugadores[0].total, 300);
 });

@@ -456,26 +456,36 @@
 
     letraCrono(letra) {
       this.exigir('crono');
+      if (this.rondaActual.dicha) throw new Error('En el crono solo se dice una letra por turno');
       const repetida = this.panel.dichas.includes(letra);
       const n = repetida ? 0 : this.descubrir(letra);
       if (!n) this.emitir('fallo', { letra });
       if (!this.ocultas().length) return this.panelGanado();
       const previo = repetida ? `La ${letra} ya estaba dicha.` : n ? `Hay ${n === 1 ? 'una' : n} ${letra}.` : `No hay ${letra}.`;
-      this.pasarCrono(previo);
+      // Esté o no la letra, quien la ha dicho puede resolver antes de que pase el turno.
+      this.rondaActual.dicha = true;
+      this.aviso(`${previo} ${this.actual.nombre}, ¿resuelves?`);
     }
-    // En el crono el turno pasa tras cada letra, fallo o silencio.
-    pasarCrono(previo) {
+    // Ya ha dicho su letra y no quiere resolver.
+    pasoCrono() {
+      this.exigir('crono');
+      if (!this.rondaActual.dicha) throw new Error('Antes de pasar hay que decir una letra');
+      this.pasarCrono();
+    }
+    // El turno pasa tras la letra y la ocasión de resolver, un fallo o el silencio.
+    pasarCrono(previo = '') {
+      this.rondaActual.dicha = false;
       if (this.rondaActual.ultima) return this.tiempoAgotado();
       this.turno = this.siguiente(this.turno);
       this.emitir('turno', { jugador: this.turno });
-      this.aviso(`${previo} Letra para ${this.actual.nombre}.`);
+      this.aviso(`${previo} Letra para ${this.actual.nombre}.`.trim());
     }
-    sinLetra() { this.exigir('crono'); this.pasarCrono(`${this.actual.nombre} se queda sin tiempo.`); }
+    sinLetra() { this.exigir('crono'); this.pasarCrono(this.rondaActual.dicha ? '' : `${this.actual.nombre} se queda sin tiempo.`); }
     // El crono llega a cero: quien tiene el turno conserva su tiempo para una última jugada.
     ultimaCrono() {
       this.exigir('crono');
       this.rondaActual.ultima = true;
-      this.aviso(`Se acabó el crono. Última oportunidad para ${this.actual.nombre}: resuelve o di una letra.`);
+      this.aviso(`Se acabó el crono. Última oportunidad para ${this.actual.nombre}: ${this.rondaActual.dicha ? 'resuelve' : 'resuelve o di una letra'}.`);
     }
 
     // ---------- Gajos en la mano ----------

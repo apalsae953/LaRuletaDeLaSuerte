@@ -57,7 +57,7 @@ window.robot = async function ({ programa = 'corto', modo = 'escribir', maquinas
     if (!paso) continue;
     const [q, x] = paso;
     const dar = () => boton(m.jugadores[x].nombre);
-    const el = { tirar: () => boton('Tirar'), consonante: () => tecla(x), vocal: () => tecla(x), letra: () => tecla(x), letraFinal: () => tecla(x), resolver: () => boton('Resolver'), rendirse: () => boton('Resolver'),
+    const el = { tirar: () => boton('Tirar'), consonante: () => tecla(x), vocal: () => tecla(x), letra: () => tecla(x), letraFinal: () => tecla(x), resolver: () => boton('Resolver'), rendirse: () => boton('Resolver'), paso: () => boton('Paso'),
       usar: () => document.querySelector(`.ficha.usable[data-tipo="${x}"]`), expres: () => boton(x ? 'Afrontar' : 'No, sigo'), comodin: () => boton('Usar'), dar, robar: dar,
       tema: () => boton(m.rondaActual.opciones[x].categoria), pregunta: () => boton(x), enigma: () => boton(x), ayuda: () => boton('Sobre'), girarFinal: () => boton('Girar') }[q]();
     if (el) el.click(); else errores.push(`sin botón para ${q} ${x} en ${m.fase}`);

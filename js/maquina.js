@@ -59,6 +59,7 @@
           return ['consonante', this.letra(RDS.CONSONANTES)];
         case 'crono':
           if (m.proporcion > this.umbral(j)) return ['resolver'];
+          if (m.rondaActual.dicha) return ['paso'];
           return ['letra', this.letra(m.quedanConsonantes ? RDS.CONSONANTES + (m.quedanVocales ? RDS.VOCALES : '') : RDS.VOCALES)];
         case 'ofertaExpres': return ['expres', m.proporcion > 0.45];
         case 'comodin': return ['comodin', true];

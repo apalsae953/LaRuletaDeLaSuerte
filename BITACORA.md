@@ -45,16 +45,16 @@ Juego web para tres atriles que reproduce el concurso de Antena 3. HTML, CSS y J
 - Conexión en la web: de aparato a aparato con WebRTC. El servicio público de PeerJS solo los presenta. Se descartó guardar las salas en funciones de Vercel porque cada conexión puede caer en una máquina distinta.
 - Presentador: una persona con su móvil. Ve la solución, da paso a los paneles y juzga. Mientras haya presentador solo se resuelve de viva voz, aunque llegue a mitad de programa. Puede llevar además los atriles de quien no tenga móvil.
 - Al resolver escribiendo, la primera letra equivocada es fallo. En la final cuesta 3 segundos, para que no se pueda adivinar letra a letra.
-- La letra oculta es siempre consonante. Crono: 2 minutos en total y 10 segundos por jugador (20 sin prisas) para su letra; quien calla pasa el turno y, con el crono a cero, quien lo tiene conserva una última jugada.
+- La letra oculta es siempre consonante. Crono: 2 minutos en total y 10 segundos por jugador (20 sin prisas) para su letra. Tras decirla, esté o no, ese jugador puede resolver o pasar (petición del usuario): 6 segundos (12 sin prisas) y pasa solo. Quien calla pasa el turno y, con el crono a cero, quien lo tiene conserva una última jugada.
 - Resolver siempre lleva reloj propio y para el general: escribiendo, según las letras que falten; en voz alta, 20 segundos (40 sin prisas), y al acabarse decide quien juzga.
 - Prueba de velocidad: fallar no quita el pulsador (petición del usuario). Los pulsadores van lisos en móviles y con la tele; con teclado y ratón, el atril dice su tecla (Q, B, P). Tras pulsar se ignoran los toques durante 0,6 segundos o más, porque el teclado sale en el mismo sitio y un toque de más contaba como error.
 - Premio y gran premio son un secreto hasta que se levanta su gajo (petición del usuario; en el programa va en el reverso). Se cobran solo al resolver, no se pueden gastar antes y el gran premio exige las dos mitades.
 - «Todas las vocales» las destapa de golpe (`descubrirJuntas`).
-- Dos modos: escribir la solución o de viva voz con un presentador que valida.
+- Dos modos: escribir la solución o de viva voz.
 
 ## 4. Estado actual
 - Funciona el programa corto (7 pruebas) y el completo (11), hasta el reparto final.
-- Verificado: 46 pruebas; programas enteros en una pantalla (844x390, 390x700, 360x640), con el servidor de casa y con conexión directa en local, con presentador, recargas y errores al escribir.
+- Verificado: 47 pruebas; programas enteros en una pantalla (844x390, 390x700, 360x640), con el servidor de casa y con conexión directa en local, con presentador, recargas y errores al escribir.
 - Publicado el 2026-12-26 y comprobado en la web con tele y móviles simulados: programas enteros, reconexión y tecleo rápido.
 - Sin probar: tele y móviles reales, ni la conexión directa entre redes distintas (wifi y datos móviles). En modo casa, Windows puede bloquear la entrada de los móviles si el wifi figura como red pública o no se permite Node.js.
 - No incluidos: paneles patrocinados ni secciones musicales con audio.
@@ -65,9 +65,10 @@ Juego web para tres atriles que reproduce el concurso de Antena 3. HTML, CSS y J
 - Tras cada publicación, comprobar `/tele` y `/m` en la web.
 
 ## 6. Historial
+- 2026-12-26: en el crono, quien dice una letra puede resolver antes de que pase el turno.
 - 2026-12-26: ruleta más grande y con primer plano al parar, media vuelta mínima, premios en secreto, vocales a la vez, gajo de 1.000 €, tecla en el pulsador solo con teclado, y arreglado el ancho en móviles y una repetición de frases sin conexión.
 - 2026-12-25: se puede pulsar siempre en velocidad, más tiempo para contestar, pulsadores lisos y solo viva voz con presentador.
-- 2026-12-25: letra oculta solo consonante, tiempo por jugador en el crono y reloj al resolver en voz alta.
+- 2026-12-25: letra oculta solo consonante, tiempo por jugador en el crono y al resolver.
 - 2026-12-25: conexión directa para la web de Vercel, tiro con más azar y sin marca, presentador con su móvil, error al momento al escribir y valor de los premios a la vista.
 - 2026-12-25: ruleta entera al lanzar, tiro con puntería, bote visible en la final y modo tele con móviles de mando.
 - 2026-12-25: primera versión completa del juego.
